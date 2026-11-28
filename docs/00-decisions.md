@@ -1,0 +1,71 @@
+# 00 — Business Decisions & Open Questions
+
+Status: Phase 1 (Discovery & Architecture). Last updated 2026-11-28.
+
+## 1. Decisions confirmed by the product owner
+
+| # | Decision | Choice | Architectural consequence |
+|---|----------|--------|---------------------------|
+| D1 | Launch market | **Nigeria — Lagos** | NGN (stored in kobo), Paystack primary / Flutterwave secondary, bank-transfer + USSD + card + cash on delivery, Termii for SMS/OTP (NCC DND rules), NDPA 2023 compliance, 7.5% VAT, pin-drop addresses (formal addressing is unreliable), heavy traffic → road-routed ETAs mandatory. |
+| D2 | Verticals | **Multi-category at launch** (food, grocery, pharmacy, retail) | Catalogue must support modifiers (food), branch-level inventory, weight-based items and substitutions (grocery), prescription upload + pharmacist approval (pharmacy), age-restricted items with ID check at handover (alcohol/tobacco), vehicle-size constraints (bulky retail). |
+| D3 | Courier model | **Independent gig couriers** | Self-onboarding with KYC (NIN/BVN/driver's licence via Dojah / Smile ID), free online/offline, per-delivery earnings, offer-based dispatch with accept/decline, no penalties that imply employment control, payouts to Nigerian bank accounts (NUBAN), cash-on-delivery float limits. |
+| D4 | Business model | **White-label SaaS** | Multi-tenant from day one: `tenant_id` on every tenant-scoped row + Postgres Row-Level Security, tenant resolution by domain/app build, per-tenant branding/config/PSP keys/feature flags, a *Platform Console* (SaaS owner) above each tenant's *Super Admin*, SaaS subscription + usage billing, per-tenant mobile app builds. |
+
+## 2. Technical decisions (proposed by engineering — override if you disagree)
+
+| # | Decision | Reasoning |
+|---|----------|-----------|
+| T1 | **New monorepo**; `Desktop/jinoexpress` kept as reference only | Jino Express is a ~800-line Express + SQLite prototype with no auth, tenancy, or payments. Its French merchant-console UX and zone/per-km pricing ideas are carried over; its code is not. |
+| T2 | **Modular monolith** (NestJS) — not microservices | One deployable with strict module boundaries (each module owns its tables, talks to others via services/events). Dispatch and real-time gateway are designed to be extractable later. Matches §15 of the brief. |
+| T3 | PostgreSQL 16 **+ PostGIS** | Delivery zones are polygons; "which zone contains this point" and radius queries need real geospatial indexing. |
+| T4 | Redis: BullMQ queues, Socket.IO adapter, GEO index of live courier positions, distributed locks | Hot operational state stays out of Postgres; Postgres remains the source of truth. |
+| T5 | **Two linked state machines: Order and Delivery** (see §3.1) | Courier assignment must start *during* preparation, not after READY_FOR_PICKUP, or every order waits for a courier to drive over. A single linear status list cannot express that. |
+| T6 | **Charge at checkout + automatic refund**, not auth/capture | Paystack does not offer general card pre-authorization holds in Nigeria, and bank transfer / USSD cannot be held at all. Merchant rejection or cancellation triggers an automatic full refund (to source or to wallet). |
+| T7 | **Double-entry ledger** for all money | Commissions, courier earnings, tips, cash collected, refunds, settlements and payouts all post balanced entries. Balances are derived, never edited. This is what makes reconciliation possible. |
+| T8 | All amounts as integer minor units + ISO currency | No floating-point money. Multi-currency ready. |
+| T9 | Next.js (web) + Expo React Native (mobile), pnpm + Turborepo, shared TS packages | Matches the preferred stack; one language end to end; API client generated from OpenAPI so apps cannot drift from the backend. |
+| T10 | Transactional outbox for domain events | Events (order.status_changed etc.) are written in the same DB transaction as the state change, then published. Prevents "status changed but nobody was notified" and gives event ordering + de-duplication. |
+
+### 3.1 Why the order lifecycle in the brief was adjusted
+
+The brief lists one 15-step sequence. Three issues:
+
+1. `CART_CREATED` / `CHECKOUT_INITIATED` are cart states, not order states. An order row is created at checkout. Carts have their own lifecycle.
+2. `COURIER_ASSIGNMENT_PENDING` after `READY_FOR_PICKUP` serialises preparation and courier travel. Real platforms dispatch so the courier arrives *as* the food is ready.
+3. Batching (one courier, several orders) means courier states belong to a **Delivery**, not the Order.
+
+Resolution: `Order.status` (merchant/payment/customer view) and `Delivery.status` (courier view), each with an enforced transition table. The customer sees one combined **tracking stage** computed from both. All of the brief's states still exist; see `docs/02-architecture.md §5`.
+
+## 4. Open decisions
+
+### 4.1 Resolved 2026-11-29 (product owner accepted the recommendations)
+
+| # | Resolution |
+|---|-----------|
+| Q1 | Each tenant connects **its own Paystack/Flutterwave account** and is merchant of record. Trekk Delivery never holds tenant funds and bills tenants separately. |
+| Q2 | **Per-tenant branded mobile builds**, published under each tenant's own Apple/Google developer accounts, automated with EAS. |
+| Q3 | **OTC pharmacy only** at launch. Prescription flow behind a feature flag. |
+| Q4 | **Cash on delivery enabled**, with a per-courier cash float cap. |
+| Q5 | Platform name: **Trekk Delivery** (the SaaS product). Package scope `@trekk/*`. Tenants keep their own brands on top. |
+| Q7 | Hosting in **AWS eu-west-2 (London)**, with cross-border transfer documented in the DPIA. |
+| Q8 | Tenant pricing = **subscription tier + per-delivered-order fee**. Amounts to be set before Phase 7. |
+| Q9 | Insurance/incentives **deferred**, to be decided before courier launch (Phase 5 exit). |
+| Q6 | Still open: is Jino Express the pilot tenant? Development uses a seeded **"Trekk Delivery Demo — Lagos"** tenant. |
+
+### 4.2 Original options (kept for reference)
+
+| # | Question | Options | Recommendation | Blocks |
+|---|----------|---------|----------------|--------|
+| Q1 | **Who is merchant of record / who holds the money?** | (a) Each tenant connects its **own Paystack/Flutterwave account**; SaaS never touches funds. (b) SaaS collects centrally and settles to tenants. | **(a)**. Holding and redistributing third-party funds in Nigeria likely requires a CBN payment licence. With (a) the tenant is merchant of record and the SaaS bills tenants separately. | Payments, settlements |
+| Q2 | **Mobile apps per tenant or one shared app?** | (a) Per-tenant branded builds published under **each tenant's own** Apple/Google developer accounts. (b) One shared app with a tenant picker. | **(a)**, which is what white-label means. Apple guideline 4.2.6 rejects template apps submitted from one account for many clients. We automate builds with EAS. | Mobile release pipeline |
+| Q3 | **Pharmacy scope at launch** | (a) OTC only. (b) Prescription medicines with Rx upload + licensed-pharmacist approval. | **(a) at launch, (b) behind a feature flag** once a tenant has PCN-licensed pharmacy partners. | Catalogue rules |
+| Q4 | **Cash on delivery at launch?** | Yes with per-courier cash float limit / No | **Yes**: still a large share of Lagos orders. Couriers' collected cash is netted against earnings, with a configurable cap that blocks new COD offers until remitted. | Payments, courier wallet |
+| Q5 | **Product / platform name** | — | Needed for the domain, package names and the Platform Console. Resolved: Trekk Delivery. | Branding only |
+| Q6 | **Is Jino Express tenant #1?** | — | It would be a good pilot tenant and its seed data could become the demo tenant. | Seed data, pilot |
+| Q7 | **Hosting region** | AWS eu-west-2 (London) / af-south-1 (Cape Town) / GCP europe-west | **eu-west-2**: low latency to Lagos and a full service catalogue. NDPA allows cross-border transfer with adequate safeguards; document it in the DPIA. | Infrastructure |
+| Q8 | **SaaS pricing for tenants** | Subscription tiers, per-order fee, or both | Tier + per-delivered-order fee. Needed for the Platform Console billing module (Phase 7). | SaaS billing |
+| Q9 | **Courier insurance & incentives** | Partner insurer per delivery / none | Decide before courier launch: an accident-cover partner is a strong recruiting and safety lever. | Courier onboarding |
+
+## 5. Note
+
+The brief mentioned *"five important decisions before development"*, but the pasted list was cut off after the heading. If you had a specific fifth decision in mind, add it here.

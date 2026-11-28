@@ -1,0 +1,171 @@
+# 05 — API Specification (v1 contract outline)
+
+The machine-readable contract is generated from code (NestJS + zod → OpenAPI 3.1) at `/v1/openapi.json` and published to `docs/api/`. This document fixes the conventions and the endpoint surface, so frontend and backend can work in parallel.
+
+## 1. Conventions
+- Base: `https://api.{tenant-domain}/v1`, or the shared `https://api.<platform>/v1` with `X-Tenant: <slug>`.
+- Auth: `Authorization: Bearer <access JWT>` (claims: `sub`, `tid`, `roles`, `scopes`, `mid` merchant, `cid` courier). Web admin uses httpOnly cookie + CSRF token.
+- Every mutating request accepts `Idempotency-Key` (required on checkout, payments, refunds, payouts, offer accept, status transitions).
+- Errors are RFC 9457 `application/problem+json`: `{type, title, status, code, detail, errors[]}`, with stable `code`s such as `ORDER_INVALID_TRANSITION`, `QUOTE_EXPIRED`, `OFFER_EXPIRED`, `OUT_OF_ZONE`.
+- Pagination is cursor-based: `?cursor=&limit=` → `{data, nextCursor}`. Filtering is `?status=…&from=…`.
+- Money: `{amount: 1250000, currency: "NGN"}` (minor units). Times are ISO-8601 UTC.
+- Versioning: URL major version. Additive changes are non-breaking. Breaking changes need a new major plus a 6-month deprecation (`Sunset` header).
+- Every endpoint declares a permission (`@Can`). Every endpoint without one fails CI (lint rule).
+
+## 2. Endpoints by module
+
+`[C]` customer · `[K]` courier · `[M]` merchant · `[A]` tenant admin/ops/support/finance · `[P]` platform console · `[S]` system/webhook
+
+### Auth & identity
+```
+POST   /auth/otp/request                 [public] {phone, purpose}           rate-limited
+POST   /auth/otp/verify                  [public] → tokens
+POST   /auth/login                       [public] email+password (+TOTP for staff)
+POST   /auth/oauth/{google|apple}        [public]
+POST   /auth/refresh  · POST /auth/logout · GET /auth/sessions · DELETE /auth/sessions/{id}
+POST   /auth/password/forgot · /auth/password/reset
+GET    /me · PATCH /me · DELETE /me (deletion request, NDPA) · GET /me/export
+GET|POST|PATCH|DELETE /me/addresses[/{id}]                               [C]
+POST   /me/devices                       push token registration
+```
+
+### Discovery & catalogue
+```
+GET  /discovery/feed?lat&lng             [C] banners, featured, recommended, recent
+GET  /merchants?lat&lng&category&q&sort&filters    [C] only those serving the point
+GET  /merchants/{id} · /merchants/{id}/branches/{bid}/catalog    [C]
+GET  /search?q&lat&lng                   [C] merchants + products
+POST /me/favorites · DELETE /me/favorites/{id}
+```
+
+### Cart, quote, checkout
+```
+GET    /carts · POST /carts {branchId}                    [C]
+POST   /carts/{id}/items · PATCH|DELETE /carts/{id}/items/{itemId}
+POST   /carts/{id}/promo {code} · DELETE /carts/{id}/promo
+POST   /carts/{id}/quote {addressId, tip, scheduledFor?}  → price_quote (expires 10 min)
+POST   /orders {cartId, quoteId, paymentMethod, instructions}  Idempotency-Key required
+       → {order, payment: {provider, authorizationUrl|accessCode|ussdCode|bankAccount}}
+POST   /orders/{id}/payment/retry
+```
+
+### Orders
+```
+GET  /orders · GET /orders/{id} · GET /orders/{id}/tracking     [C] own orders only
+POST /orders/{id}/cancel {reasonCode}                           [C] policy preview first:
+GET  /orders/{id}/cancel-preview                                [C] refund amount
+POST /orders/{id}/reviews                                       [C] after DELIVERED
+POST /orders/{id}/substitutions/{itemId}/respond                [C]
+# merchant
+GET  /merchant/branches/{bid}/orders?status=                    [M]
+POST /merchant/orders/{id}/accept {prepMinutes}                 [M]
+POST /merchant/orders/{id}/reject {reasonCode}
+POST /merchant/orders/{id}/preparing · /ready · /cancel
+POST /merchant/orders/{id}/items/{itemId}/unavailable {action: substitute|refund, substituteVariantId?}
+POST /merchant/orders/{id}/handover {courierCode}
+# admin
+GET  /admin/orders?q&status&city&merchant&from&to               [A]
+GET  /admin/orders/{id}  (+timeline, payments, delivery, audit)
+POST /admin/orders/{id}/transition {event, reasonCode, note}    [A] permissioned, audited
+POST /admin/orders/{id}/refunds {amount, reason}                [A] limit from role
+```
+
+### Couriers & dispatch
+```
+POST /courier/applications · PATCH /courier/applications/me     [K] onboarding steps
+POST /courier/documents (→ pre-signed upload) · POST /courier/kyc/{nin|bvn|licence}
+POST /courier/online {zoneIds, vehicleId} · POST /courier/offline
+POST /courier/locations  [{lat,lng,at,acc,speed,heading,battery}]  (REST fallback for socket)
+GET  /courier/offers/current
+POST /courier/offers/{id}/accept · /decline {reason}            Idempotency-Key
+GET  /courier/deliveries/active · GET /courier/deliveries/{id}
+POST /courier/deliveries/{id}/arrived-pickup · /picked-up {orderCodes[]}
+POST /courier/deliveries/{id}/arrived-destination · /complete {otp|photoKey|idCheck}
+POST /courier/deliveries/{id}/fail {reasonCode, photoKey}
+POST /courier/deliveries/{id}/cancel {reasonCode}
+POST /courier/incidents · POST /courier/sos
+GET  /courier/earnings?period · /courier/payouts · POST /courier/payouts (withdraw)
+GET  /courier/stats
+# admin
+GET  /admin/couriers?status · GET /admin/couriers/{id} · POST /admin/couriers/{id}/{approve|reject|suspend|reactivate}
+GET  /admin/live?city  (snapshot for the ops map, then the socket stream)
+POST /admin/deliveries/{id}/assign {courierId} · /unassign · /reassign
+GET|PUT /admin/dispatch-config?city
+```
+
+### Merchants (self-service + admin)
+```
+POST /merchant/applications · documents · bank-account (verified via PSP resolve)  [M]
+GET|PATCH /merchant/branches/{bid}  (hours, pause, radius, min order, prep time, COD)
+CRUD /merchant/categories · /merchant/products · /variants · /option-groups
+PATCH /merchant/branches/{bid}/inventory  (bulk availability/stock)
+POST /merchant/products/import (CSV)
+GET  /merchant/dashboard?period · /merchant/settlements · /merchant/settlements/{id}/statement.pdf
+GET  /admin/merchants · POST /admin/merchants/{id}/{approve|reject|suspend|reactivate}
+PUT  /admin/merchants/{id}/commission
+```
+
+### Finance
+```
+GET  /admin/finance/overview?period            [A finance]
+GET  /admin/ledger/accounts/{id}/entries
+GET  /admin/settlements · POST /admin/settlements/run {period} · POST /admin/settlements/{id}/approve
+GET  /admin/payouts · POST /admin/payouts/batches/{id}/approve
+GET  /admin/reconciliation?date  → matched / unmatched PSP vs ledger
+GET  /admin/reports/{type}.csv
+```
+
+### Marketing, support, notifications
+```
+CRUD /admin/promotions · /admin/campaigns · /admin/segments · /admin/banners · /admin/featured
+POST /admin/campaigns/{id}/send
+POST /support/tickets [C|K|M] · GET /support/tickets/mine · POST /support/tickets/{id}/messages
+GET  /admin/tickets?queue · PATCH /admin/tickets/{id} · POST /admin/tickets/{id}/notes (internal)
+POST /admin/disputes/{id}/resolve {outcome, refundAmount?}
+```
+
+### Tenant super admin
+```
+CRUD /admin/roles · /admin/staff (invite) · /admin/cities · /admin/zones (GeoJSON)
+CRUD /admin/pricing-rules · /admin/tax-rules · /admin/commission-rules · /admin/settings
+PUT  /admin/integrations/{psp|sms|email|maps} (write-only secrets) · POST …/test
+GET  /admin/audit-logs?actor&entity&action · GET|PUT /admin/feature-flags
+PUT  /admin/branding · /admin/legal-pages
+```
+
+### Platform console
+```
+CRUD /platform/tenants · POST /platform/tenants/{id}/{suspend|activate}
+CRUD /platform/plans · GET /platform/billing/invoices
+GET|PUT /platform/feature-flags · GET /platform/health · GET /platform/audit-logs
+POST /platform/tenants/{id}/break-glass {reason, durationMin}
+POST /platform/tenants/{id}/mobile-builds
+```
+
+### Webhooks
+```
+POST /webhooks/paystack/{tenantSlug}      HMAC-SHA512 x-paystack-signature, raw body
+POST /webhooks/flutterwave/{tenantSlug}   verif-hash
+POST /webhooks/termii · /webhooks/kyc/{provider}
+```
+All webhooks: verify the signature → store in `webhook_events` (unique id) → return 200 → process asynchronously → re-fetch the authoritative state from the provider before acting.
+
+## 3. Real-time event catalogue (Socket.IO)
+
+Envelope: `{eventId, type, entity, entityId, version, occurredAt, payload}`
+
+| Event | Rooms | Payload highlights |
+|---|---|---|
+| `order.created` | merchant_branch, ops | order summary. Merchant tablet rings |
+| `order.status_changed` | order, merchant_branch, ops | from, to, trackingStage, eta |
+| `order.item_unavailable` | order | substitution options |
+| `payment.status_changed` | order | status |
+| `refund.status_changed` | order | amount, status |
+| `delivery.offer` | courier | offer, expiresAt (only that courier) |
+| `delivery.offer_revoked` | courier | |
+| `delivery.assigned` / `unassigned` | order, merchant_branch, ops | courier public profile (first name, photo, vehicle, rating) |
+| `delivery.status_changed` | order, ops | |
+| `courier.location` | order (own courier, active only), ops | lat, lng, heading, at |
+| `eta.updated` | order | pickupEta, dropoffEta |
+| `ops.alert` | ops | delayed / unassigned / courier_offline / sos |
+| `message.created` | conversation | |
