@@ -1,0 +1,6 @@
+@import "tailwindcss";
+@import "@trekk/ui-web/theme.css";
+@source "../../../../packages/ui-web/src";
+
+html { background: var(--color-bg); color: var(--color-text); font-family: var(--font-sans); }
+body { min-height: 100dvh; -webkit-font-smoothing: antialiased; }

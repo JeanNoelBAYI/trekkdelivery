@@ -1,0 +1,25 @@
+{
+  "name": "@trekk/ui-native",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Trekk React Native design system: the same @trekk/tokens as the web, accessible components, OS light/dark.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "react": "*",
+    "react-native": "*"
+  },
+  "dependencies": {
+    "@trekk/domain": "workspace:^",
+    "@trekk/tokens": "workspace:^"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "typescript": "^5.7.0"
+  }
+}

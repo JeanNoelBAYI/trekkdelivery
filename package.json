@@ -2,14 +2,18 @@
   "name": "trekk-delivery",
   "private": true,
   "packageManager": "pnpm@9.15.9",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "turbo run build",
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
     "dev": "turbo run dev --parallel",
     "infra:up": "docker compose -f infra/docker-compose.yml up -d",
-    "infra:down": "docker compose -f infra/docker-compose.yml down"
+    "infra:down": "docker compose -f infra/docker-compose.yml down",
+    "seed:demo": "pnpm --filter @trekk/api seed:demo",
+    "e2e": "pnpm --filter @trekk/web e2e && pnpm --filter @trekk/customer-mobile exec playwright test"
   },
   "devDependencies": {
     "turbo": "^2.3.0",

@@ -1,6 +1,6 @@
 # Trekk Delivery — Development Progress
 
-Last updated: 2026-12-01 · Current phase: **2a — Foundations (in progress, about 80% done)**
+Last updated: 2026-12-01 · Current phase: **2a — Foundations: complete** (exit criteria met 2026-12-01). Next: **Phase 3 — core backend** (merchants, catalogue, geo, cart)
 
 ## Completed
 | Item | Evidence |
@@ -21,18 +21,22 @@ Last updated: 2026-12-01 · Current phase: **2a — Foundations (in progress, ab
 | **Auth endpoints** (live) | Phone OTP sign-up/sign-in, email-or-phone + password login, refresh, logout, list/revoke devices, `GET|PATCH /me`, set/change password (signs out other devices), staff authenticator enrolment. Staff and custom roles are only granted to password + TOTP sessions; OTP/password sessions get the rest and are told to enrol. Roles re-read on every refresh. Login 5/15 min per identifier + 30/15 min per IP, timing-equalised for unknown accounts. TOTP secrets AES-256-GCM encrypted, bound to the user. 90-day hard cap per login. Audit entries for sign-up, logins, failures, logout, revocations, profile, password and MFA changes. See `docs/05-api-spec.md` |
 | **API contract + OpenAPI** | Every route declares `@Contract` (operation id, request/response zod schemas, error codes); the API refuses to boot without it. The same schemas validate input (`@ValidBody`), generate OpenAPI 3.1 (`/v1/openapi.json`, committed at `docs/api/openapi.json`, validated against the spec) and, in development/tests, check every response (mismatch = 500 `CONTRACT_VIOLATION`). CI fails if the committed document is stale |
 | **`@trekk/api-client`** | Types generated from the document (openapi-typescript) + client (openapi-fetch): tenant header, bearer token, Idempotency-Key on every mutating call (kept across retry), single shared refresh on expiry then retry, `onSessionExpired`, `ApiError` with stable `code`, sign-in/out helpers. Tested over real HTTP against the API. CI fails if the generated types are stale |
+| **Design tokens** (`@trekk/tokens`) | OKLCH colour scales from one brand colour; light + dark semantic themes; every rendered text/background pair meets WCAG AA, tested on 13 brand colours incl. yellow, cyan, white and worst-case mid-grey; exact brand colour kept whenever it can carry text; one status vocabulary (order, delivery, tracking) for every app; CSS variables + generated Tailwind v4 theme |
+| **Web components** (`@trekk/ui-web`) | Button, TextField, Card, Badge, StatusBadge, Alert, Spinner, Skeleton, EmptyState, ThemeStyle. Axe-clean in tests; off-system colours impossible (Tailwind palette removed) |
+| **Native components** (`@trekk/ui-native`) | Same set for React Native on the same tokens, OS light/dark, 48/56 pt touch targets, screen-reader roles and live regions |
+| **Web app** (`apps/web`, Next.js 16) | Tenant-branded (theme inlined server-side), sign-in by SMS code, account page (profile, devices, sign out). Refresh token in an httpOnly SameSite=Strict cookie held by the web server; browser keeps only the 10-minute access token; CSRF checks on session routes; security headers |
+| **Customer mobile app** (`apps/customer-mobile`, Expo SDK 58) | Per-tenant build manifest, tokens in the OS keychain, sign-in and account screens. Android bundle builds; screens tested in a browser through the web export |
+| **Demo seed** | `pnpm seed:demo`: "Trekk Delivery Demo — Lagos" with one user per built-in role; idempotent; refuses production |
 | **RBAC seed** | Permissions + 9 built-in roles seeded by migration generated from code (`scripts/gen-rbac-seed.mts`); a test fails on drift |
 | Code on GitHub | https://github.com/JeanNoelBAYI/trekkdelivery (private), branch `main` |
 
 ## In progress
-- Nothing mid-flight. Next: design tokens + base web/native components, then the demo seed script
+- Nothing mid-flight. Next: Phase 3 (merchants, catalogue, geo/PostGIS zones and addresses, cart)
 
 ## Outstanding (Phase 2a)
 - [ ] Readiness probe (Postgres + Redis) and graceful drain
 - [ ] Outbox publisher worker (`ROLE=worker`)
 - [ ] Audit chain verification job (writer is done and used by auth)
-- [ ] Design tokens + base web/native components
-- [ ] Demo seed script: "Trekk Delivery Demo — Lagos" tenant with one user per role
 - [ ] Staff onboarding: invite flow (tenant admin creates staff, first password by email link) and TOTP reset by an admin. Needs email delivery
 - [ ] Password reset by email/SMS (`/auth/password/forgot|reset`)
 
@@ -43,6 +47,9 @@ Last updated: 2026-12-01 · Current phase: **2a — Foundations (in progress, ab
 | `db:migration:new` needs a shadow database configured | Migrations are hand-written for now (checked by the test suite on both engines) | Configure `shadowDatabaseUrl` |
 | Access tokens stay valid up to 10 minutes after logout, suspension or role removal | Revocation is not instant for in-flight access tokens | Accepted trade-off (stateless JWT). Shorten TTL or add a Redis deny-list if a tenant needs instant cut-off |
 | A staff member who loses their phone cannot reset TOTP themselves | Locked out of staff powers | Admin TOTP reset (outstanding) |
+| Mobile app not yet run on a physical device or emulator | Native-only behaviour (keychain, keyboard, safe areas, SMS autofill) is untested; logic and screens are tested via the web export | Device test pass when an Android emulator or phone is available (Phase 4) |
+| Web tenant comes from `TENANT_SLUG` per deployment | One web deployment per tenant for now | Resolve by host via `tenant_domains` when tenant domains go live (Phase 7) |
+| Demo merchant roles point at a placeholder merchant id | Merchant scope works but there is no merchant row yet | Real merchants in Phase 3 |
 | MinIO replaced by SeaweedFS locally | MinIO stopped publishing public images. Only affects local S3 emulation; production is AWS S3 | Revisit when uploads are built (Phase 5) |
 
 ## Technical decisions
@@ -80,4 +87,10 @@ See `docs/00-decisions.md §2` (T1–T14). Phase 2a additions:
 | 2026-12-01 | OpenAPI: spec validation, committed-file drift, per-operation security/tenancy/errors, response-contract violation | **4/4 passed** |
 | 2026-12-01 | `@trekk/api-client` over HTTP: typed calls, ApiError codes, refresh + retry with same Idempotency-Key, one shared refresh for 4 concurrent calls, session-expired handling, logout | **6/6 passed** |
 | 2026-12-01 | Whole API suite on real Postgres 16 + Redis 7 | **112/112 passed** (PGlite: 108 + 4 Redis skipped) |
+| 2026-12-01 | `@trekk/tokens`: colour maths, WCAG AA for every rendered pair × 13 brands × light/dark, CSS output, status coverage | **35/35 passed** (first run caught faint input borders and a hover that hurt contrast; fixed) |
+| 2026-12-01 | `@trekk/ui-web`: axe scan, field/error wiring, busy buttons, alert roles, theme file drift | **9/9 passed** |
+| 2026-12-01 | Web e2e (Playwright, Chromium desktop + Pixel 7): sign-in, profile edit, reload keeps session, sign-out, wrong code, bad number, httpOnly cookie, cross-site refusal, axe incl. colour contrast | **8/8 passed** |
+| 2026-12-01 | Mobile app via web export (Playwright, Pixel 7): sign-in, profile, sign-out, wrong code, axe | **2/2 passed**; Android bundle builds (618 modules) |
+| 2026-12-01 | Whole API suite on real Postgres 16 + Redis 7 (incl. tenant profile) | **113/113 passed** |
+| 2026-12-01 | `pnpm dev`: API, web and Metro all serving | Up in 8 s |
 | 2026-11-30 | Live API on Docker: OTP request → code in dev log → verify → `PATCH /me` → sessions → refresh; audit rows hash-chained | Pass |

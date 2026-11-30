@@ -34,7 +34,7 @@ async function main(): Promise<void> {
     idempotencyStore: new PgIdempotencyStore(db),
     sessionStore: new PgSessionStore(db),
     otpStore: new PgOtpStore(db),
-    smsSender: new ConsoleSmsSender(),
+    smsSender: new ConsoleSmsSender(env.DEV_SMS_OUTBOX_FILE),
     rateLimiter: new RedisRateLimiter(redis),
     userStore: new PgUserStore(db),
     auditWriter: new PgAuditWriter(db),

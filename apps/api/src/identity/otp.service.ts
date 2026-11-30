@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { maskPhone, normalizePhone } from '@trekk/domain';
 import { randomUUID } from 'node:crypto';
+import { appendFile } from 'node:fs/promises';
 import { ProblemError, Problems } from '../common/problem';
 import { checkAll, OTP_RULES, RATE_LIMITER, type RateLimiter } from '../common/rate-limiter';
 import { ENV, type Env } from '../config/env';
@@ -48,8 +49,11 @@ export const otpErrors = {
 /** Development sink: prints codes to the API log. Refused by env validation in staging and production. */
 export class ConsoleSmsSender implements SmsSender {
   private readonly logger = new Logger('SMS');
+  /** @param outboxFile development only: also append each SMS as a JSON line (read by end-to-end tests). */
+  constructor(private readonly outboxFile?: string) {}
   async send(tenantId: string, to: string, text: string): Promise<void> {
     this.logger.warn(`[dev SMS] tenant=${tenantId} to=${to}: ${text}`);
+    if (this.outboxFile) await appendFile(this.outboxFile, `${JSON.stringify({ at: new Date().toISOString(), tenantId, to, text })}\n`);
   }
 }
 

@@ -5,6 +5,7 @@ import { ProblemFilter } from './common/problem.filter';
 import { RATE_LIMITER, type RateLimiter } from './common/rate-limiter';
 import { ENV, type Env } from './config/env';
 import { HealthController } from './health/health.controller';
+import { TenantController } from './tenancy/tenant.controller';
 import { ResponseCheckInterceptor } from './openapi/response-check.interceptor';
 import { AUDIT_WRITER, type AuditWriter } from './audit/audit';
 import { AuthController, MeController } from './identity/auth.controller';
@@ -41,7 +42,7 @@ export class AppModule implements NestModule {
     return {
       module: AppModule,
       imports: [DiscoveryModule],
-      controllers: [HealthController, AuthController, MeController, ...(a.extraControllers ?? [])],
+      controllers: [HealthController, TenantController, AuthController, MeController, ...(a.extraControllers ?? [])],
       providers: [
         { provide: ENV, useValue: env },
         { provide: TENANT_DIRECTORY, useValue: a.tenantDirectory },

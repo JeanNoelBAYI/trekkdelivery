@@ -7,6 +7,8 @@ import type { TenantRef } from '../common/request-context';
 export interface TenantDirectory {
   findBySlug(slug: string): Promise<TenantRef | null>;
   findByHost(host: string): Promise<TenantRef | null>;
+  /** Display data for the public tenant profile. */
+  profile(tenantId: string): Promise<{ name: string; branding: unknown } | null>;
 }
 
 export const TENANT_DIRECTORY = Symbol('TENANT_DIRECTORY');

@@ -26,6 +26,8 @@ const base = z.object({
   /** 32 bytes, base64. Encrypts sensitive columns (TOTP secrets). Production: data key unwrapped from KMS at boot. */
   DATA_ENCRYPTION_KEY: z.string().refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64-encoded'),
   SMS_PROVIDER: z.enum(['console', 'termii']).default('console'),
+  /** Development only: the console SMS sink also appends messages here (used by end-to-end tests). */
+  DEV_SMS_OUTBOX_FILE: z.string().optional(),
   /** Comma-separated hosts treated as the shared API host (tenant then comes from X-Tenant). */
   SHARED_API_HOSTS: z.string().default('localhost,127.0.0.1'),
 });

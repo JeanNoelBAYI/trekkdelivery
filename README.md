@@ -25,14 +25,25 @@ pnpm test          # all tests, including database tests on in-process Postgres 
 pnpm typecheck
 pnpm build
 
-# Running the API needs Docker:
+# Running the apps needs Docker:
 cp .env.example .env
 pnpm infra:up                          # Postgres+PostGIS, Redis, S3 (SeaweedFS), Mailpit (http://localhost:8025)
 pnpm --filter @trekk/api db:migrate    # apply migrations
-pnpm --filter @trekk/api dev           # http://localhost:3000/v1/health
+pnpm seed:demo                         # demo tenant + one user per role (prints the logins)
+pnpm dev                               # API :3000 · web :3100 · Expo/Metro :8081
 ```
 
-API requests on `localhost` must send `X-Tenant: <slug>`. In development, OTP codes are printed to the API log.
+- **Web:** http://localhost:3100. Sign in with a demo phone (e.g. 0800 000 0001); the SMS code is printed in the API log.
+- **Mobile:** press `a` (Android emulator) or scan the QR code with Expo Go. On an emulator or phone, set `EXPO_PUBLIC_API_URL` to an address the device can reach (Android emulator: `http://10.0.2.2:3000`).
+- **API directly:** requests on `localhost` must send `X-Tenant: demo-lagos`.
+
+End-to-end tests (real browser; API, web and Docker services):
+
+```bash
+pnpm --filter @trekk/api build && pnpm --filter @trekk/web build
+EXPO_PUBLIC_API_URL=http://localhost:3200 pnpm --filter @trekk/customer-mobile export:web
+pnpm e2e
+```
 
 Run the database and Redis suites against the Docker services (real connections, real concurrency) instead of in-process Postgres:
 
@@ -48,7 +59,10 @@ Each test file creates and drops its own throwaway database.
 - `apps/api`: NestJS API. `prisma/` holds the schema and migrations (RLS and audit chain in the hand-written SQL one). `test/` holds unit, HTTP and Postgres (PGlite) suites
 - `packages/api-client`: typed API client generated from `docs/api/openapi.json` (token handling, refresh, idempotency keys built in)
 - `docs/api/openapi.json`: the API contract, generated from the code (also served at `/v1/openapi.json`)
-- `apps/` (coming): web and mobile apps
+- `packages/tokens`: design tokens. Builds each tenant's light/dark theme from one brand colour, WCAG AA guaranteed (tested on 13 awkward brand colours)
+- `packages/ui-web` / `packages/ui-native`: accessible components for web (Tailwind v4) and React Native on the same tokens
+- `apps/web`: Next.js 16 (customer web; merchant portal and tenant admin come as route groups). Refresh token kept in an httpOnly cookie by the web server
+- `apps/customer-mobile`: Expo SDK 58 customer app, one white-label build per tenant (`app.config.ts`). Tokens in the OS keychain
 
 ## Changing the API
 

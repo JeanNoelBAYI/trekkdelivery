@@ -30,6 +30,10 @@ export class PgTenantDirectory implements TenantDirectory {
     });
   }
 
+  profile(tenantId: string): Promise<{ name: string; branding: unknown } | null> {
+    return this.db.client.tenant.findUnique({ where: { id: tenantId }, select: { name: true, branding: true } });
+  }
+
   private async cached(key: string, load: () => Promise<TenantRef | null>): Promise<TenantRef | null> {
     const hit = this.cache.get(key);
     if (hit && Date.now() - hit.at < this.ttlMs) return hit.value;

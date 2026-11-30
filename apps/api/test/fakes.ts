@@ -42,6 +42,10 @@ export class MemoryTenantDirectory implements TenantDirectory {
   async findBySlug(slug: string) {
     return this.tenants.find((t) => t.slug === slug) ?? null;
   }
+  async profile(tenantId: string) {
+    const t = this.tenants.find((x) => x.id === tenantId);
+    return t ? { name: t.slug === 'demo-lagos' ? 'Demo Lagos' : t.slug, branding: { primaryColor: '#F68B1E', logoUrl: 'javascript:alert(1)' } } : null;
+  }
   async findByHost(host: string) {
     const slug = this.hosts[host];
     return slug ? this.findBySlug(slug) : null;

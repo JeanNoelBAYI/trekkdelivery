@@ -88,6 +88,14 @@ describe('tenancy resolution', () => {
   });
 });
 
+describe('tenant profile', () => {
+  it('is public, tenant-scoped and passes through only safe branding values', async () => {
+    const r = await asA(http().get('/v1/tenant')).expect(200);
+    expect(r.body).toEqual({ slug: 'demo-lagos', name: 'Demo Lagos', branding: { primaryColor: '#F68B1E', logoUrl: null } });
+    await http().get('/v1/tenant').expect(400);
+  });
+});
+
 describe('authentication and permissions', () => {
   it('401 without a token', async () => {
     expect((await asA(http().get('/v1/probe/mine')).expect(401)).body.code).toBe('UNAUTHENTICATED');

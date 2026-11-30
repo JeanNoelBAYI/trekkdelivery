@@ -1,0 +1,33 @@
+{
+  "name": "@trekk/web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Customer web, merchant portal and tenant admin (route groups). Phase 2a: sign-in and account.",
+  "scripts": {
+    "dev": "next dev -p 3100",
+    "build": "next build",
+    "start": "next start -p 3100",
+    "typecheck": "next typegen && tsc --noEmit",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@trekk/api-client": "workspace:^",
+    "@trekk/domain": "workspace:^",
+    "@trekk/tokens": "workspace:^",
+    "@trekk/ui-web": "workspace:^",
+    "next": "^16",
+    "react": "^19",
+    "react-dom": "^19",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.1",
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "tailwindcss": "^4",
+    "typescript": "^5.7.0"
+  }
+}

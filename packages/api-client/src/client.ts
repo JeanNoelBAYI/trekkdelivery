@@ -52,6 +52,11 @@ export interface TrekkClientOptions {
   /** Called once when the refresh token is rejected: send the user to sign-in. */
   onSessionExpired?: () => void;
   newIdempotencyKey?: () => string;
+  /**
+   * Custom renewal. Web apps keep the refresh token in an httpOnly cookie on their own server and
+   * renew through it, so JavaScript never sees a refresh token. Return null when the login is over.
+   */
+  refresh?: () => Promise<Tokens | null>;
 }
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -79,6 +84,16 @@ export function createTrekkClient(o: TrekkClientOptions) {
   let refreshing: Promise<boolean> | null = null;
 
   async function doRefresh(): Promise<boolean> {
+    if (o.refresh) {
+      const next = await o.refresh().catch(() => null);
+      if (next) {
+        await tokens.set(next);
+        return true;
+      }
+      await tokens.clear();
+      o.onSessionExpired?.();
+      return false;
+    }
     const current = await tokens.get();
     if (!current) return false;
     const headers = new Headers({ 'content-type': 'application/json' });
@@ -153,7 +168,7 @@ export function createTrekkClient(o: TrekkClientOptions) {
     isSignedIn: async () => !!(await tokens.get()),
   };
 
-  return { api, call, auth, tokens };
+  return { api, call, auth, tokens, refresh: refreshOnce };
 }
 
 export type TrekkClient = ReturnType<typeof createTrekkClient>;

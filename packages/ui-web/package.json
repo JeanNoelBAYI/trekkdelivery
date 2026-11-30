@@ -1,0 +1,38 @@
+{
+  "name": "@trekk/ui-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Trekk web design system: accessible React components on @trekk/tokens, styled with Tailwind v4. Import theme.css in the app and add `@source` for this package.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./theme.css": "./theme.css"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@trekk/domain": "workspace:^",
+    "@trekk/tokens": "workspace:^"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.13",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "axe-core": "^4.14.1",
+    "jsdom": "^31.0.1",
+    "react": "^19",
+    "react-dom": "^19",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  },
+  "peerDependencies": {
+    "react": "^19",
+    "react-dom": "^19"
+  }
+}

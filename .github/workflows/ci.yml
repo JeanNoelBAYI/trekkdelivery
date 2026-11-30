@@ -50,3 +50,43 @@ jobs:
       - run: pnpm --filter @trekk/api exec prisma generate
       - name: Full API suite on real Postgres and Redis
         run: pnpm --filter @trekk/api exec vitest run
+
+  e2e:
+    # Real browsers against the built API and web app, on the same Postgres + Redis images.
+    # Mobile: the Expo app's web export drives the same screens; the Android bundle must also build.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env: { POSTGRES_USER: trekk, POSTGRES_PASSWORD: ci_only, POSTGRES_DB: trekk }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U trekk" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    env:
+      DATABASE_URL: postgresql://trekk:ci_only@localhost:5432/trekk
+      CI: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: cp .env.example .env
+      - run: pnpm --filter @trekk/api db:migrate
+      - run: pnpm seed:demo
+      - run: pnpm --filter @trekk/api build
+      - run: pnpm --filter @trekk/web build
+        env: { API_URL: http://localhost:3000 }
+      - run: pnpm --filter @trekk/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @trekk/web e2e
+      - run: pnpm --filter @trekk/customer-mobile export:web
+        env: { EXPO_PUBLIC_API_URL: http://localhost:3200 }
+      - run: pnpm --filter @trekk/customer-mobile exec playwright test
+      - name: Android bundle builds
+        run: pnpm --filter @trekk/customer-mobile export:android
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: playwright-traces, path: "apps/*/test-results/" }
