@@ -1,28 +1,24 @@
 /**
- * Cross-tenant isolation suite. Runs the real migrations on a real Postgres engine
- * (PGlite, Postgres 17 compiled to WASM), so no Docker is needed. Every check runs as
+ * Cross-tenant isolation suite. Runs the real migrations on a real Postgres engine:
+ * PGlite by default (no Docker), or the server in TEST_DATABASE_URL. Every check runs as
  * `trekk_app`, the role the API uses, because superusers bypass RLS.
  */
-import { PGlite } from '@electric-sql/pglite';
-import { citext } from '@electric-sql/pglite/contrib/citext';
-import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { testDatabase, type Query, type TestDatabase } from './pg-harness';
 
 const A = '00000000-0000-4000-8000-00000000000a';
 const B = '00000000-0000-4000-8000-00000000000b';
 const UA = '10000000-0000-4000-8000-00000000000a';
 const UB = '10000000-0000-4000-8000-00000000000b';
 
-let db: PGlite;
+let db: TestDatabase;
 
 /** Runs statements as the API role with a tenant set, in one transaction (like the API does). */
-async function asApp<T>(tenant: string | null, fn: (q: PGlite['query']) => Promise<T>): Promise<T> {
-  return db.transaction(async (tx) => {
-    await tx.query('SET LOCAL ROLE trekk_app');
-    if (tenant) await tx.query(`SELECT set_config('app.tenant_id', $1, true)`, [tenant]);
-    return fn(tx.query.bind(tx) as PGlite['query']);
+async function asApp<T>(tenant: string | null, fn: (q: Query) => Promise<T>): Promise<T> {
+  return db.transaction(async (q) => {
+    await q('SET LOCAL ROLE trekk_app');
+    if (tenant) await q(`SELECT set_config('app.tenant_id', $1, true)`, [tenant]);
+    return fn(q);
   });
 }
 
@@ -31,11 +27,7 @@ const rejects = async (p: Promise<unknown>, pattern: RegExp) => {
 };
 
 beforeAll(async () => {
-  db = new PGlite({ extensions: { citext, pgcrypto } });
-  const dir = join(__dirname, '..', 'prisma', 'migrations');
-  for (const m of readdirSync(dir).filter((d) => /^\d{14}_/.test(d)).sort()) {
-    await db.exec(readFileSync(join(dir, m, 'migration.sql'), 'utf8'));
-  }
+  db = await testDatabase();
   // Seed as the migration owner (superuser): two tenants, one user each, one system role, one custom role in B.
   await db.exec(`
     INSERT INTO tenants (id, slug, name, status, updated_at) VALUES

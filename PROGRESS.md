@@ -16,7 +16,9 @@ Last updated: 2026-11-30 · Current phase: **2a — Foundations (in progress, ab
 | **Idempotency** | `@Idempotent()` interceptor: key scoped to tenant + user + route, replay with `Idempotent-Replayed`, body mismatch → 422, in flight → 409, 4xx stored, 5xx released for retry |
 | **Database schema + migrations** (Prisma 7) | Tenancy, identity, RBAC, audit, outbox, idempotency. Hand-written migration: `trekk_app` / `trekk_platform` roles, **Row-Level Security on every tenant table (fails closed)**, composite FKs so child rows can't point across tenants, provider-secret ciphertext unreadable by the API role, custom-role assignment checks, NULLS NOT DISTINCT uniques, append-only **hash-chained audit log** |
 | **Postgres adapters** | Tenant directory, sessions, OTP, idempotency over Prisma + `pg`. Every tenant transaction sets `app.tenant_id` and `SET LOCAL ROLE trekk_app`, so isolation holds even on a superuser connection. Redis fixed-window rate limiter (Lua) |
-| CI workflow | typecheck + tests + build, plus a job that applies migrations on `postgis/postgis:16-3.4`. Runs once the repo is on GitHub |
+| CI workflow | typecheck + tests + build, plus an integration job on `postgis/postgis:16-3.4` + `redis:7`: migrations (and re-run = no-op), then the DB and Redis suites on real connections |
+| **Local environment** | WSL2 + Docker Desktop installed 2026-11-30. `pnpm infra:up` runs Postgres 16 + PostGIS, Redis 7, SeaweedFS (S3) and Mailpit. Migrations applied; API boots against them and resolves tenants from the database |
+| Code on GitHub | https://github.com/JeanNoelBAYI/trekkdelivery (private), branch `main` |
 
 ## In progress
 - Phase 2a: auth HTTP endpoints (the services exist; they need the user repository and role loading)
@@ -34,11 +36,10 @@ Last updated: 2026-11-30 · Current phase: **2a — Foundations (in progress, ab
 ## Known issues / limitations
 | Issue | Impact | Plan |
 |---|---|---|
-| Not yet run against real Postgres 16 + PostGIS or Redis (Docker missing) | PGlite is real Postgres 17 but single-connection, so the "concurrent" tests run one after another. They prove compare-and-set logic, not lock contention | Re-run suite against Docker; CI migration job covers PG16 |
-| `RedisRateLimiter` has no automated test | OTP rate limits in production depend on it | Integration test once Redis is available |
 | Refresh-token expiry slides on every rotation (no absolute cap per login) | A session used at least monthly never ends | Add `family_expires_at` (e.g. 90 days) with the auth endpoints |
 | Tenant directory cache is per process (15 s) | A suspension takes up to 15 s to apply on every pod | Redis cache + invalidation event |
-| `db:migration:new` needs a shadow database | New migrations can't be generated until Docker runs | — |
+| `db:migration:new` needs a shadow database configured | Generating the next migration | Add `shadowDatabaseUrl` with the auth work |
+| MinIO replaced by SeaweedFS locally | MinIO stopped publishing public images. Only affects local S3 emulation; production is AWS S3 | Revisit when uploads are built (Phase 5) |
 
 ## Technical decisions
 See `docs/00-decisions.md §2` (T1–T14). Phase 2a additions:
@@ -52,8 +53,7 @@ See `docs/00-decisions.md §2` (T1–T14). Phase 2a additions:
 ## Dependencies / blockers
 | Blocker | Needed for | Action |
 |---|---|---|
-| **Docker Desktop not installed** (WSL2 also missing) | Running the API locally end to end; PostGIS (Phase 3 geo); Redis tests | Product owner: admin PowerShell `wsl --install`, reboot, install Docker Desktop |
-| GitHub repository | Running CI, off-machine backup of the code | Create a private repo, then `git remote add origin … && git push` |
+| None blocking Phase 2a | | Docker and GitHub resolved 2026-11-30 |
 | Long-lead credentials | Phases 3–8 | See `docs/07-integrations.md` "Start now" |
 
 ## Testing results
@@ -66,3 +66,7 @@ See `docs/00-decisions.md §2` (T1–T14). Phase 2a additions:
 | 2026-11-30 | `@trekk/api` RLS isolation on Postgres 17 (PGlite) | **20/20 passed** |
 | 2026-11-30 | `@trekk/api` Postgres stores via Prisma, incl. full HTTP idempotency | **7/7 passed** |
 | 2026-11-30 | Monorepo `typecheck`, `build`; boot smoke test (`/v1/health`, problem+json 404) | Clean |
+| 2026-11-30 | Migrations on real Postgres 16 + PostGIS (Docker); re-run | Applied; re-run no-op |
+| 2026-11-30 | RLS + Postgres stores on **real Postgres 16** (true concurrency: parallel refresh rotation, 3-request payment burst) | **27/27 passed** |
+| 2026-11-30 | `RedisRateLimiter` on real Redis 7 (cross-connection burst, window expiry) | **4/4 passed** |
+| 2026-11-30 | API on Docker services: tenant from DB, unknown → 404, suspended → 403 | Pass |

@@ -3,7 +3,6 @@
  * Same scenarios as the in-memory tests, so the fakes and the real adapters cannot drift.
  */
 import { Controller, HttpCode, Post, type INestApplication } from '@nestjs/common';
-import type { PGlite } from '@electric-sql/pglite';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/bootstrap';
@@ -19,20 +18,20 @@ import { permissionsForRoles } from '../src/identity/permissions';
 import { REUSE_GRACE_MS, SessionService } from '../src/identity/session.service';
 import { TokenService } from '../src/identity/token.service';
 import { CapturingSms, testEnv } from './fakes';
-import { dbAsApp, migratedPglite } from './pg-harness';
+import { testDatabase, type TestDatabase } from './pg-harness';
 
 const A: TenantRef = { id: '00000000-0000-4000-8000-00000000000a', slug: 'demo-lagos', status: 'active' };
 const B: TenantRef = { id: '00000000-0000-4000-8000-00000000000b', slug: 'other-co', status: 'active' };
 const UA = '10000000-0000-4000-8000-00000000000a';
 
-let pg: PGlite;
+let pg: TestDatabase;
 let db: Db;
 const inA = <T>(fn: () => Promise<T>) => RequestContextStore.run({ requestId: 'test', tenant: A }, fn);
 const inB = <T>(fn: () => Promise<T>) => RequestContextStore.run({ requestId: 'test', tenant: B }, fn);
 const code = async (p: Promise<unknown>) => p.then(() => 'NO_ERROR', (e) => (e instanceof ProblemError ? e.code : Promise.reject(e)));
 
 beforeAll(async () => {
-  pg = await migratedPglite();
+  pg = await testDatabase();
   await pg.exec(`
     INSERT INTO tenants (id, slug, name, status) VALUES
       ('${A.id}', 'demo-lagos', 'Demo Lagos', 'active'), ('${B.id}', 'other-co', 'Other', 'active'),
@@ -40,11 +39,10 @@ beforeAll(async () => {
     INSERT INTO tenant_domains (tenant_id, host, kind) VALUES ('${A.id}', 'order.demo-lagos.test', 'customer');
     INSERT INTO users (id, tenant_id, phone_e164) VALUES ('${UA}', '${A.id}', '+2348031234567');
   `);
-  db = await dbAsApp(pg);
+  db = pg.db();
 }, 60_000);
 
 afterAll(async () => {
-  await db?.disconnect();
   await pg?.close();
 });
 

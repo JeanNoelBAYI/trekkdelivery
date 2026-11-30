@@ -27,12 +27,21 @@ pnpm build
 
 # Running the API needs Docker:
 cp .env.example .env
-pnpm infra:up                          # Postgres+PostGIS, Redis, MinIO, Mailpit
+pnpm infra:up                          # Postgres+PostGIS, Redis, S3 (SeaweedFS), Mailpit (http://localhost:8025)
 pnpm --filter @trekk/api db:migrate    # apply migrations
 pnpm --filter @trekk/api dev           # http://localhost:3000/v1/health
 ```
 
 API requests on `localhost` must send `X-Tenant: <slug>`. In development, OTP codes are printed to the API log.
+
+Run the database and Redis suites against the Docker services (real connections, real concurrency) instead of in-process Postgres:
+
+```bash
+cd apps/api
+TEST_DATABASE_URL=postgresql://trekk:trekk_dev_only@localhost:5432/postgres TEST_REDIS_URL=redis://localhost:6379 npx vitest run
+```
+
+Each test file creates and drops its own throwaway database.
 
 ## Repository layout
 - `packages/domain`: pure business rules shared by every app (money, order/delivery state machines, pricing, ledger, phone numbers)

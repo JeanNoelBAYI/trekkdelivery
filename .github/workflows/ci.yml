@@ -16,8 +16,9 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
-  migrations:
-    # Proves the migrations apply on the same Postgres + PostGIS image as production and local Docker.
+  integration:
+    # Same Postgres + PostGIS and Redis images as local Docker: migrations, then the DB and Redis
+    # suites with real connections (true concurrency, unlike the single-connection PGlite run).
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -26,8 +27,13 @@ jobs:
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U trekk" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
     env:
       DATABASE_URL: postgresql://trekk:ci_only@localhost:5432/trekk
+      TEST_DATABASE_URL: postgresql://trekk:ci_only@localhost:5432/postgres
+      TEST_REDIS_URL: redis://localhost:6379
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -37,3 +43,6 @@ jobs:
       - run: pnpm --filter @trekk/api db:migrate
       - name: Re-running migrations is a no-op
         run: pnpm --filter @trekk/api db:migrate
+      - run: pnpm --filter @trekk/api exec prisma generate
+      - name: Database and Redis suites on real services
+        run: pnpm --filter @trekk/api exec vitest run test/rls.test.ts test/pg-stores.test.ts test/redis-rate-limiter.test.ts

@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "trekk-dev",
+      "credentials": [{ "accessKey": "trekk", "secretKey": "trekk_dev_only" }],
+      "actions": ["Admin", "Read", "List", "Tagging", "Write"]
+    }
+  ]
+}
