@@ -2,7 +2,7 @@
 
 Trekk Delivery is a white-label, multi-tenant, multi-category on-demand delivery platform. Launch market: Lagos, Nigeria.
 
-Status: **Phase 2a: foundations in progress.** See [PROGRESS.md](PROGRESS.md).
+Status: **Phase 2a: foundations in progress** (API core, tenancy, RBAC, identity services and schema done). See [PROGRESS.md](PROGRESS.md).
 
 | Doc | |
 |---|---|
@@ -21,14 +21,22 @@ Requirements: Node 22, pnpm 9 (`npm i -g pnpm@9`), and Docker Desktop (Windows: 
 
 ```bash
 pnpm install
-pnpm test          # all unit tests
+pnpm test          # all tests, including database tests on in-process Postgres (no Docker needed)
 pnpm typecheck
+pnpm build
+
+# Running the API needs Docker:
 cp .env.example .env
-pnpm infra:up      # Postgres+PostGIS, Redis, MinIO, Mailpit (needs Docker)
+pnpm infra:up                          # Postgres+PostGIS, Redis, MinIO, Mailpit
+pnpm --filter @trekk/api db:migrate    # apply migrations
+pnpm --filter @trekk/api dev           # http://localhost:3000/v1/health
 ```
 
+API requests on `localhost` must send `X-Tenant: <slug>`. In development, OTP codes are printed to the API log.
+
 ## Repository layout
-- `packages/domain`: pure business rules shared by every app (money, order/delivery state machines, pricing, ledger)
-- `apps/`: API, web and mobile apps (being added in Phase 2a+)
+- `packages/domain`: pure business rules shared by every app (money, order/delivery state machines, pricing, ledger, phone numbers)
+- `apps/api`: NestJS API. `prisma/` holds the schema and migrations (RLS and audit chain in the hand-written SQL one). `test/` holds unit, HTTP and Postgres (PGlite) suites
+- `apps/` (coming): web and mobile apps
 - `infra/`: local and cloud infrastructure
 - `docs/`: product and architecture documentation

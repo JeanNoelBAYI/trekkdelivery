@@ -5,3 +5,4 @@ export * from './delivery-lifecycle';
 export * from './tracking-stage';
 export * from './pricing';
 export * from './ledger';
+export * from './phone';

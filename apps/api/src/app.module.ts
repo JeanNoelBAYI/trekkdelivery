@@ -1,0 +1,60 @@
+import { DynamicModule, MiddlewareConsumer, Module, NestModule, Provider } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, DiscoveryModule } from '@nestjs/core';
+import { ContextMiddleware } from './common/context.middleware';
+import { ProblemFilter } from './common/problem.filter';
+import { RATE_LIMITER, type RateLimiter } from './common/rate-limiter';
+import { ENV, type Env } from './config/env';
+import { HealthController } from './health/health.controller';
+import { IDEMPOTENCY_STORE, IdempotencyInterceptor, type IdempotencyStore } from './idempotency/idempotency';
+import { AccessGuard } from './identity/access.guard';
+import { OTP_STORE, OtpService, SMS_SENDER, type OtpStore, type SmsSender } from './identity/otp.service';
+import { SESSION_STORE, SessionService, type SessionStore } from './identity/session.service';
+import { TokenService } from './identity/token.service';
+import { TENANT_DIRECTORY, type TenantDirectory } from './tenancy/tenant-directory';
+
+/**
+ * Infrastructure adapters are injected, not imported, so the same module runs against
+ * Postgres/Redis in production and in-memory fakes in unit tests.
+ */
+export interface Adapters {
+  tenantDirectory: TenantDirectory;
+  idempotencyStore: IdempotencyStore;
+  sessionStore: SessionStore;
+  otpStore: OtpStore;
+  smsSender: SmsSender;
+  rateLimiter: RateLimiter;
+  /** Extra controllers (tests use this to mount probe routes). */
+  extraControllers?: Array<new (...args: never[]) => unknown>;
+  extraProviders?: Provider[];
+}
+
+@Module({})
+export class AppModule implements NestModule {
+  static forRoot(env: Env, a: Adapters): DynamicModule {
+    return {
+      module: AppModule,
+      imports: [DiscoveryModule],
+      controllers: [HealthController, ...(a.extraControllers ?? [])],
+      providers: [
+        { provide: ENV, useValue: env },
+        { provide: TENANT_DIRECTORY, useValue: a.tenantDirectory },
+        { provide: IDEMPOTENCY_STORE, useValue: a.idempotencyStore },
+        { provide: SESSION_STORE, useValue: a.sessionStore },
+        { provide: OTP_STORE, useValue: a.otpStore },
+        { provide: SMS_SENDER, useValue: a.smsSender },
+        { provide: RATE_LIMITER, useValue: a.rateLimiter },
+        TokenService,
+        SessionService,
+        OtpService,
+        { provide: APP_FILTER, useClass: ProblemFilter },
+        { provide: APP_GUARD, useClass: AccessGuard },
+        { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
+        ...(a.extraProviders ?? []),
+      ],
+    };
+  }
+
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(ContextMiddleware).forRoutes('{*path}');
+  }
+}

@@ -11,5 +11,29 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
+      # Includes: route permission audit, RLS isolation suite and Postgres stores (PGlite, no services needed)
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm build
+
+  migrations:
+    # Proves the migrations apply on the same Postgres + PostGIS image as production and local Docker.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env: { POSTGRES_USER: trekk, POSTGRES_PASSWORD: ci_only, POSTGRES_DB: trekk }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U trekk" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://trekk:ci_only@localhost:5432/trekk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @trekk/api db:migrate
+      - name: Re-running migrations is a no-op
+        run: pnpm --filter @trekk/api db:migrate

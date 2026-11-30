@@ -1,6 +1,6 @@
 # 00 — Business Decisions & Open Questions
 
-Status: Phase 1 (Discovery & Architecture). Last updated 2026-11-28.
+Status: Phase 1 (Discovery & Architecture). Last updated 2026-11-30.
 
 ## 1. Decisions confirmed by the product owner
 
@@ -25,6 +25,10 @@ Status: Phase 1 (Discovery & Architecture). Last updated 2026-11-28.
 | T8 | All amounts as integer minor units + ISO currency | No floating-point money. Multi-currency ready. |
 | T9 | Next.js (web) + Expo React Native (mobile), pnpm + Turborepo, shared TS packages | Matches the preferred stack; one language end to end; API client generated from OpenAPI so apps cannot drift from the backend. |
 | T10 | Transactional outbox for domain events | Events (order.status_changed etc.) are written in the same DB transaction as the state change, then published. Prevents "status changed but nobody was notified" and gives event ordering + de-duplication. |
+| T11 | **Prisma 7 with driver adapters** (`@prisma/adapter-pg`) | Current major version. Adapters let the same client run on `pg` in production and on PGlite in tests. Moved from 6 before any code depended on it. |
+| T12 | **PGlite for database tests** | Real Postgres compiled to WASM, in process. RLS, constraints and stores are tested on every CI run without Docker or service containers. A separate CI job still applies migrations to `postgis/postgis:16-3.4`. |
+| T13 | **Tenancy defence in depth** | RLS policies fail closed (no tenant set, no rows); every tenant transaction runs `SET LOCAL ROLE trekk_app` so a superuser connection still cannot bypass RLS; the JWT `tid` must equal the resolved tenant; composite FKs stop child rows pointing at another tenant's user. |
+| T14 | **Ownership failures return 404** | A customer asking for another customer's order gets NOT_FOUND, not FORBIDDEN, so ids cannot be probed. Error `code`s are a stable API contract. |
 
 ### 3.1 Why the order lifecycle in the brief was adjusted
 

@@ -1,0 +1,347 @@
+// Trekk Delivery: Phase 2a schema (tenancy, identity, RBAC, audit, outbox, idempotency).
+// Row-Level Security, roles, partial indexes and the audit hash chain live in the raw-SQL
+// migration that follows the generated one (Prisma cannot express them). docs/03-data-model.md.
+
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  moduleFormat    = "cjs"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+// Connection URL lives in prisma.config.ts (Prisma 7). Runtime uses a driver adapter (pg; PGlite in tests).
+datasource db {
+  provider   = "postgresql"
+  extensions = [pgcrypto, citext]
+}
+
+// ───────────── Tenancy (platform level: no RLS, read by tenant resolution) ─────────────
+
+enum TenantStatus {
+  onboarding
+  active
+  suspended
+}
+
+enum DomainKind {
+  customer
+  merchant
+  admin
+  api
+}
+
+model Tenant {
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug            String       @unique @db.VarChar(40)
+  name            String       @db.VarChar(120)
+  status          TenantStatus @default(onboarding)
+  defaultLocale   String       @default("en-NG") @map("default_locale") @db.VarChar(10)
+  defaultCurrency String       @default("NGN") @map("default_currency") @db.Char(3)
+  /// Colours, logo URLs, app names. Drives web theming and the mobile build manifest.
+  branding        Json         @default("{}")
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  domains TenantDomain[]
+  secrets TenantSecret[]
+  users   User[]
+
+  @@map("tenants")
+}
+
+model TenantDomain {
+  id        String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String     @map("tenant_id") @db.Uuid
+  host      String     @unique @db.VarChar(253)
+  kind      DomainKind
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("tenant_domains")
+}
+
+/// Provider credentials (Paystack, Termii...), envelope-encrypted with KMS. Never returned by any API.
+model TenantSecret {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  provider       String    @db.VarChar(40)
+  ciphertext     Bytes
+  keyVersion     Int       @map("key_version")
+  lastVerifiedAt DateTime? @map("last_verified_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant         Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, provider])
+  @@map("tenant_secrets")
+}
+
+enum FlagScope {
+  platform
+  tenant
+  country
+  city
+  zone
+  merchant
+}
+
+/// Config cascade: platform → tenant → country → city → zone → merchant. Unique per (key, scope, scope_id), NULLs equal (raw SQL).
+model Setting {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  scope     FlagScope
+  scopeId   String?   @map("scope_id") @db.Uuid
+  key       String    @db.VarChar(100)
+  value     Json
+  updatedBy String?   @map("updated_by") @db.Uuid
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([key])
+  @@map("settings")
+}
+
+model FeatureFlag {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  key       String    @db.VarChar(100)
+  scope     FlagScope
+  scopeId   String?   @map("scope_id") @db.Uuid
+  enabled   Boolean
+  /// Optional targeting (percentage rollout, app versions).
+  rules     Json      @default("{}")
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([key])
+  @@map("feature_flags")
+}
+
+// ───────────── Identity (tenant-scoped: RLS) ─────────────
+
+enum UserStatus {
+  active
+  suspended
+  pending_deletion
+  deleted
+}
+
+model User {
+  id              String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String     @map("tenant_id") @db.Uuid
+  phoneE164       String?    @map("phone_e164") @db.VarChar(16)
+  email           String?    @db.Citext
+  passwordHash    String?    @map("password_hash")
+  displayName     String?    @map("display_name") @db.VarChar(120)
+  locale          String     @default("en-NG") @db.VarChar(10)
+  status          UserStatus @default(active)
+  phoneVerifiedAt DateTime?  @map("phone_verified_at") @db.Timestamptz(3)
+  emailVerifiedAt DateTime?  @map("email_verified_at") @db.Timestamptz(3)
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt       DateTime?  @map("deleted_at") @db.Timestamptz(3)
+
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  staffProfile    StaffProfile?
+  sessions        Session[]
+  devices         Device[]
+  roleAssignments RoleAssignment[] @relation("assignee")
+
+  /// A person can be a customer of two tenants: separate rows, unique per tenant.
+  @@unique([tenantId, phoneE164])
+  @@unique([tenantId, email])
+  /// Composite target so child rows can be forced to the same tenant as their user.
+  @@unique([tenantId, id])
+  @@map("users")
+}
+
+/// Staff (ops, support, finance, admins). TOTP is mandatory for these roles.
+model StaffProfile {
+  userId         String    @id @map("user_id") @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  totpSecretEnc  Bytes?    @map("totp_secret_enc")
+  totpLastStep   BigInt?   @map("totp_last_step")
+  totpEnrolledAt DateTime? @map("totp_enrolled_at") @db.Timestamptz(3)
+  ipAllowlist    String[]  @default([]) @map("ip_allowlist")
+  user           User      @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, userId])
+  @@map("staff_profiles")
+}
+
+/// One row per refresh token; rows sharing family_id are one device login (rotation + reuse detection).
+model Session {
+  id           String    @id @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  familyId     String    @map("family_id") @db.Uuid
+  deviceId     String?   @map("device_id") @db.VarChar(100)
+  refreshHash  String    @map("refresh_hash") @db.VarChar(64)
+  ip           String?   @db.Inet
+  userAgent    String?   @map("user_agent") @db.VarChar(300)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(3)
+  rotatedAt    DateTime? @map("rotated_at") @db.Timestamptz(3)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(3)
+  revokeReason String?   @map("revoke_reason") @db.VarChar(40)
+  user         User      @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@index([tenantId, userId])
+  @@map("sessions")
+}
+
+enum OtpPurpose {
+  login
+  verify_phone
+  reset_password
+  courier_signup
+}
+
+model OtpChallenge {
+  id         String     @id @db.Uuid
+  tenantId   String     @map("tenant_id") @db.Uuid
+  phone      String     @db.VarChar(16)
+  purpose    OtpPurpose
+  codeHash   String     @map("code_hash") @db.VarChar(64)
+  attempts   Int        @default(0)
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt  DateTime   @map("expires_at") @db.Timestamptz(3)
+  consumedAt DateTime?  @map("consumed_at") @db.Timestamptz(3)
+
+  @@index([tenantId, phone, purpose, createdAt(sort: Desc)])
+  @@map("otp_challenges")
+}
+
+enum DevicePlatform {
+  ios
+  android
+  web
+}
+
+model Device {
+  id         String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String         @map("tenant_id") @db.Uuid
+  userId     String         @map("user_id") @db.Uuid
+  platform   DevicePlatform
+  pushToken  String?        @map("push_token") @db.VarChar(300)
+  appVersion String?        @map("app_version") @db.VarChar(30)
+  lastSeenAt DateTime       @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  user       User           @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, pushToken])
+  @@index([tenantId, userId])
+  @@map("devices")
+}
+
+// ───────────── RBAC ─────────────
+
+enum RoleScope {
+  tenant
+  merchant
+  city
+}
+
+/// tenant_id NULL = built-in system role visible to every tenant.
+model Role {
+  id          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String?          @map("tenant_id") @db.Uuid
+  key         String           @db.VarChar(60)
+  name        String           @db.VarChar(120)
+  scopeType   RoleScope        @map("scope_type")
+  isSystem    Boolean          @default(false) @map("is_system")
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  permissions RolePermission[]
+  assignments RoleAssignment[]
+
+  @@map("roles")
+}
+
+model Permission {
+  key         String           @id @db.VarChar(60)
+  description String           @db.VarChar(200)
+  roles       RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId        String     @map("role_id") @db.Uuid
+  permissionKey String     @map("permission_key") @db.VarChar(60)
+  /// e.g. {"maxRefundMinor": 5000000}
+  constraints   Json       @default("{}")
+  role          Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission    Permission @relation(fields: [permissionKey], references: [key], onDelete: Cascade)
+
+  @@id([roleId, permissionKey])
+  @@map("role_permissions")
+}
+
+model RoleAssignment {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  roleId    String   @map("role_id") @db.Uuid
+  /// merchant_id or city_id when the role is scoped below the tenant.
+  scopeId   String?  @map("scope_id") @db.Uuid
+  grantedBy String?  @map("granted_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  user      User     @relation("assignee", fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, userId])
+  @@map("role_assignments")
+}
+
+// ───────────── Cross-cutting ─────────────
+
+/// Append-only and hash-chained per tenant (trigger in raw SQL). UPDATE/DELETE are blocked.
+model AuditLog {
+  id         BigInt   @id @default(autoincrement())
+  tenantId   String?  @map("tenant_id") @db.Uuid
+  actorId    String?  @map("actor_id") @db.Uuid
+  actorType  String   @map("actor_type") @db.VarChar(20)
+  action     String   @db.VarChar(80)
+  entityType String   @map("entity_type") @db.VarChar(40)
+  entityId   String?  @map("entity_id") @db.VarChar(64)
+  before     Json?
+  after      Json?
+  reason     String?  @db.VarChar(500)
+  ip         String?  @db.Inet
+  userAgent  String?  @map("user_agent") @db.VarChar(300)
+  requestId  String?  @map("request_id") @db.VarChar(64)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  prevHash   Bytes?   @map("prev_hash")
+  hash       Bytes?
+
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([tenantId, entityType, entityId])
+  @@map("audit_logs")
+}
+
+/// Transactional outbox: written in the same transaction as the state change (docs 00 T10).
+model OutboxEvent {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String    @map("tenant_id") @db.Uuid
+  aggregateType String    @map("aggregate_type") @db.VarChar(40)
+  aggregateId   String    @map("aggregate_id") @db.Uuid
+  /// Entity version: clients drop stale or duplicate events by it.
+  version       Int
+  type          String    @db.VarChar(80)
+  payload       Json
+  occurredAt    DateTime  @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  publishedAt   DateTime? @map("published_at") @db.Timestamptz(3)
+  attempts      Int       @default(0)
+
+  @@unique([aggregateType, aggregateId, version])
+  @@map("outbox_events")
+}
+
+model IdempotencyKey {
+  scopeKey    String   @id @map("scope_key") @db.VarChar(400)
+  tenantId    String   @map("tenant_id") @db.Uuid
+  requestHash String   @map("request_hash") @db.VarChar(64)
+  statusCode  Int?     @map("status_code")
+  response    Json?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("idempotency_keys")
+}

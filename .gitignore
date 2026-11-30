@@ -8,3 +8,4 @@ coverage/
 !.env.example
 *.log
 .expo/
+apps/api/src/generated/
