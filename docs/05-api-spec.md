@@ -1,6 +1,6 @@
 # 05 — API Specification (v1 contract outline)
 
-The machine-readable contract is generated from code (NestJS + zod → OpenAPI 3.1) at `/v1/openapi.json` and published to `docs/api/`. This document fixes the conventions and the endpoint surface, so frontend and backend can work in parallel.
+The machine-readable contract is generated from code (NestJS `@Contract` + zod → OpenAPI 3.1), served at `/v1/openapi.json` and committed as [`docs/api/openapi.json`](api/openapi.json). `@trekk/api-client` is generated from it. This document fixes the conventions and the endpoint surface, so frontend and backend can work in parallel.
 
 ## 1. Conventions
 - Base: `https://api.{tenant-domain}/v1`, or the shared `https://api.<platform>/v1` with `X-Tenant: <slug>`.

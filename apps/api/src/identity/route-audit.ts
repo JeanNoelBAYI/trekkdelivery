@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { PATH_METADATA } from '@nestjs/common/constants';
 import { DiscoveryService, MetadataScanner, Reflector } from '@nestjs/core';
+import { CONTRACT_KEY } from '../openapi/contract';
 import { CAN_KEY, PUBLIC_KEY } from './decorators';
 import { isPermission } from './permissions';
 
@@ -10,7 +11,7 @@ export interface RouteProblem {
 }
 
 /**
- * Every route handler must declare exactly one of @Can(permission) or @Public().
+ * Every route handler must declare exactly one of @Can(permission) or @Public(), and a @Contract.
  * Runs at boot (the API refuses to start) and in the test suite (CI fails).
  */
 export function auditRoutes(app: INestApplication): RouteProblem[] {
@@ -33,6 +34,7 @@ export function auditRoutes(app: INestApplication): RouteProblem[] {
       if (isPublic && can) problems.push({ route, problem: 'declares both @Public and @Can' });
       else if (!isPublic && !can) problems.push({ route, problem: 'declares neither @Public nor @Can' });
       else if (can && !isPermission(can)) problems.push({ route, problem: `unknown permission "${can}"` });
+      if (!reflector.get(CONTRACT_KEY, handler)) problems.push({ route, problem: 'has no @Contract (needed for validation and the OpenAPI document)' });
     }
   }
   return problems;

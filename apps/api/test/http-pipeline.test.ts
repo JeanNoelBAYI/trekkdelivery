@@ -10,7 +10,7 @@ import { Can, CurrentPrincipal, Public } from '../src/identity/decorators';
 import { permissionsForRoles } from '../src/identity/permissions';
 import { TokenService } from '../src/identity/token.service';
 import type { Principal } from '../src/common/request-context';
-import { memoryAdapters, TENANT_A, TENANT_B, testEnv } from './fakes';
+import { memoryAdapters, Probe, TENANT_A, TENANT_B, testEnv } from './fakes';
 
 const Body1 = z.object({ amount: z.number().int().positive(), note: z.string().max(10).optional() });
 
@@ -18,25 +18,25 @@ let calls = 0;
 
 @Controller('probe')
 class ProbeController {
-  @Get('public') @Public()
+  @Get('public') @Public() @Probe('pub')
   pub() { return { ok: true }; }
 
-  @Get('mine') @Can('order.read.own')
+  @Get('mine') @Can('order.read.own') @Probe('mine')
   mine(@CurrentPrincipal() p: Principal) { return { userId: p.userId }; }
 
-  @Get('refund') @Can('refund.issue')
+  @Get('refund') @Can('refund.issue') @Probe('refund')
   refund() { return { ok: true }; }
 
-  @Post('pay') @Can('order.place') @Idempotent({ required: true }) @HttpCode(201)
+  @Post('pay') @Can('order.place') @Idempotent({ required: true }) @HttpCode(201) @Probe('pay', 201)
   pay(@Body(new ZodPipe(Body1)) body: z.infer<typeof Body1>) { calls += 1; return { charged: body.amount, call: calls }; }
 
-  @Post('flaky') @Can('order.place') @Idempotent({ required: true })
+  @Post('flaky') @Can('order.place') @Idempotent({ required: true }) @Probe('flaky', 201)
   flaky() { calls += 1; if (calls % 2 === 1) throw new Error('db connection reset (secret detail)'); return { call: calls }; }
 
-  @Post('transition') @Can('order.place')
+  @Post('transition') @Can('order.place') @Probe('transition', 201)
   transition() { return orderMachine.next('DELIVERED', 'merchant_accept', 'merchant'); }
 
-  @Get('boom') @Public()
+  @Get('boom') @Public() @Probe('boom')
   boom() { throw new Error('password=hunter2 leaked?'); }
 }
 

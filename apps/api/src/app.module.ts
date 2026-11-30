@@ -5,6 +5,7 @@ import { ProblemFilter } from './common/problem.filter';
 import { RATE_LIMITER, type RateLimiter } from './common/rate-limiter';
 import { ENV, type Env } from './config/env';
 import { HealthController } from './health/health.controller';
+import { ResponseCheckInterceptor } from './openapi/response-check.interceptor';
 import { AUDIT_WRITER, type AuditWriter } from './audit/audit';
 import { AuthController, MeController } from './identity/auth.controller';
 import { AuthService } from './identity/auth.service';
@@ -57,6 +58,7 @@ export class AppModule implements NestModule {
         AuthService,
         { provide: APP_FILTER, useClass: ProblemFilter },
         { provide: APP_GUARD, useClass: AccessGuard },
+        { provide: APP_INTERCEPTOR, useClass: ResponseCheckInterceptor },
         { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
         ...(a.extraProviders ?? []),
       ],

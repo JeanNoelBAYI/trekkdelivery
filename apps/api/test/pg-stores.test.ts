@@ -18,7 +18,7 @@ import { OtpService } from '../src/identity/otp.service';
 import { permissionsForRoles } from '../src/identity/permissions';
 import { REUSE_GRACE_MS, SessionService } from '../src/identity/session.service';
 import { TokenService } from '../src/identity/token.service';
-import { CapturingSms, testEnv } from './fakes';
+import { CapturingSms, Probe, testEnv } from './fakes';
 import { testDatabase, type TestDatabase } from './pg-harness';
 
 const A: TenantRef = { id: '00000000-0000-4000-8000-00000000000a', slug: 'demo-lagos', status: 'active' };
@@ -111,7 +111,7 @@ describe('PgIdempotencyStore through the full HTTP pipeline', () => {
 
   @Controller('probe')
   class PayProbe {
-    @Post('pay') @Can('order.place') @Idempotent() @HttpCode(201)
+    @Post('pay') @Can('order.place') @Idempotent() @HttpCode(201) @Probe('pgPay', 201)
     pay() { charges += 1; return { charge: charges }; }
   }
 

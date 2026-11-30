@@ -31,9 +31,11 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@apidevtools/swagger-parser": "^13.1.0",
     "@electric-sql/pglite": "^0.6.1",
     "@nestjs/testing": "^11",
     "@swc/core": "^1.16.22",
+    "@trekk/api-client": "workspace:^",
     "@types/express": "^5.0.6",
     "@types/node": "^22.10.0",
     "@types/pg": "^8.23.1",

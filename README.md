@@ -46,6 +46,19 @@ Each test file creates and drops its own throwaway database.
 ## Repository layout
 - `packages/domain`: pure business rules shared by every app (money, order/delivery state machines, pricing, ledger, phone numbers)
 - `apps/api`: NestJS API. `prisma/` holds the schema and migrations (RLS and audit chain in the hand-written SQL one). `test/` holds unit, HTTP and Postgres (PGlite) suites
+- `packages/api-client`: typed API client generated from `docs/api/openapi.json` (token handling, refresh, idempotency keys built in)
+- `docs/api/openapi.json`: the API contract, generated from the code (also served at `/v1/openapi.json`)
 - `apps/` (coming): web and mobile apps
+
+## Changing the API
+
+Every endpoint declares a `@Contract` (request/response schemas, operation id, error codes) next to `@Can`/`@Public`. The API refuses to start without both. After changing an endpoint:
+
+```bash
+cd apps/api && UPDATE_OPENAPI=1 npx vitest run test/openapi.test.ts   # rewrite docs/api/openapi.json
+pnpm --filter @trekk/api-client generate                              # regenerate client types
+```
+
+CI fails if either file is out of date. In development and tests, a response that does not match its declared schema becomes a 500 `CONTRACT_VIOLATION`, so the document cannot drift from reality.
 - `infra/`: local and cloud infrastructure
 - `docs/`: product and architecture documentation

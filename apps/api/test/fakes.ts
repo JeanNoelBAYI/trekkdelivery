@@ -2,7 +2,9 @@
  * In-memory adapters for unit tests ONLY. They implement the same contracts as the
  * Postgres adapters, including the compare-and-set semantics the services rely on.
  */
+import { z } from 'zod';
 import { MemoryRateLimiter } from '../src/common/rate-limiter';
+import { apiSchema, Contract } from '../src/openapi/contract';
 import type { TenantRef } from '../src/common/request-context';
 import { parseEnv, type Env } from '../src/config/env';
 import type { Adapters } from '../src/app.module';
@@ -170,3 +172,10 @@ function unavailable<T extends object>(name: string): T {
     throw new Error(`${name}.${m} is not available in memory tests`);
   }])) as T;
 }
+
+/** Contract for test-only probe routes: documents nothing useful, accepts any response body. */
+export const Probe = (operationId: string, status = 200) =>
+  Contract({
+    operationId, tag: 'Probe', summary: operationId,
+    response: { status, schema: apiSchema(`${operationId}Response`, 'response', z.unknown()) },
+  });

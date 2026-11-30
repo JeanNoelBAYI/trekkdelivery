@@ -1,6 +1,6 @@
 # Trekk Delivery — Development Progress
 
-Last updated: 2026-11-30 · Current phase: **2a — Foundations (in progress, about three quarters done)**
+Last updated: 2026-12-01 · Current phase: **2a — Foundations (in progress, about 80% done)**
 
 ## Completed
 | Item | Evidence |
@@ -19,17 +19,18 @@ Last updated: 2026-11-30 · Current phase: **2a — Foundations (in progress, ab
 | CI workflow | typecheck + tests + build, plus an integration job on `postgis/postgis:16-3.4` + `redis:7`: migrations (and re-run = no-op), then the DB and Redis suites on real connections |
 | **Local environment** | WSL2 + Docker Desktop installed 2026-11-30. `pnpm infra:up` runs Postgres 16 + PostGIS, Redis 7, SeaweedFS (S3) and Mailpit. Migrations applied; API boots against them and resolves tenants from the database |
 | **Auth endpoints** (live) | Phone OTP sign-up/sign-in, email-or-phone + password login, refresh, logout, list/revoke devices, `GET|PATCH /me`, set/change password (signs out other devices), staff authenticator enrolment. Staff and custom roles are only granted to password + TOTP sessions; OTP/password sessions get the rest and are told to enrol. Roles re-read on every refresh. Login 5/15 min per identifier + 30/15 min per IP, timing-equalised for unknown accounts. TOTP secrets AES-256-GCM encrypted, bound to the user. 90-day hard cap per login. Audit entries for sign-up, logins, failures, logout, revocations, profile, password and MFA changes. See `docs/05-api-spec.md` |
+| **API contract + OpenAPI** | Every route declares `@Contract` (operation id, request/response zod schemas, error codes); the API refuses to boot without it. The same schemas validate input (`@ValidBody`), generate OpenAPI 3.1 (`/v1/openapi.json`, committed at `docs/api/openapi.json`, validated against the spec) and, in development/tests, check every response (mismatch = 500 `CONTRACT_VIOLATION`). CI fails if the committed document is stale |
+| **`@trekk/api-client`** | Types generated from the document (openapi-typescript) + client (openapi-fetch): tenant header, bearer token, Idempotency-Key on every mutating call (kept across retry), single shared refresh on expiry then retry, `onSessionExpired`, `ApiError` with stable `code`, sign-in/out helpers. Tested over real HTTP against the API. CI fails if the generated types are stale |
 | **RBAC seed** | Permissions + 9 built-in roles seeded by migration generated from code (`scripts/gen-rbac-seed.mts`); a test fails on drift |
 | Code on GitHub | https://github.com/JeanNoelBAYI/trekkdelivery (private), branch `main` |
 
 ## In progress
-- Nothing mid-flight. Next: OpenAPI generation + `@trekk/api-client`
+- Nothing mid-flight. Next: design tokens + base web/native components, then the demo seed script
 
 ## Outstanding (Phase 2a)
 - [ ] Readiness probe (Postgres + Redis) and graceful drain
 - [ ] Outbox publisher worker (`ROLE=worker`)
 - [ ] Audit chain verification job (writer is done and used by auth)
-- [ ] OpenAPI generation from zod + `@trekk/api-client`
 - [ ] Design tokens + base web/native components
 - [ ] Demo seed script: "Trekk Delivery Demo — Lagos" tenant with one user per role
 - [ ] Staff onboarding: invite flow (tenant admin creates staff, first password by email link) and TOTP reset by an admin. Needs email delivery
@@ -76,4 +77,7 @@ See `docs/00-decisions.md §2` (T1–T14). Phase 2a additions:
 | 2026-11-30 | Auth end to end over HTTP (15): OTP sign-up/in, cross-tenant, devices, logout, suspension, mass-assignment, passwords, brute-force lockout, staff TOTP enrolment + replay, merchant scope | **15/15 passed** (PGlite and real Postgres) |
 | 2026-11-30 | RBAC seed drift + effective-access rules | **6/6 passed** |
 | 2026-11-30 | Whole API suite on real Postgres 16 + Redis 7 | **102/102 passed** |
+| 2026-12-01 | OpenAPI: spec validation, committed-file drift, per-operation security/tenancy/errors, response-contract violation | **4/4 passed** |
+| 2026-12-01 | `@trekk/api-client` over HTTP: typed calls, ApiError codes, refresh + retry with same Idempotency-Key, one shared refresh for 4 concurrent calls, session-expired handling, logout | **6/6 passed** |
+| 2026-12-01 | Whole API suite on real Postgres 16 + Redis 7 | **112/112 passed** (PGlite: 108 + 4 Redis skipped) |
 | 2026-11-30 | Live API on Docker: OTP request → code in dev log → verify → `PATCH /me` → sessions → refresh; audit rows hash-chained | Pass |

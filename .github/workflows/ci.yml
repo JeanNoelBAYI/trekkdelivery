@@ -15,6 +15,10 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - name: Generated API client matches docs/api/openapi.json
+        run: |
+          pnpm --filter @trekk/api-client generate
+          git diff --exit-code packages/api-client/src/schema.ts
 
   integration:
     # Same Postgres + PostGIS and Redis images as local Docker: migrations, then the DB and Redis
