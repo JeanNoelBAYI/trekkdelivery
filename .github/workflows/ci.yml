@@ -44,5 +44,5 @@ jobs:
       - name: Re-running migrations is a no-op
         run: pnpm --filter @trekk/api db:migrate
       - run: pnpm --filter @trekk/api exec prisma generate
-      - name: Database and Redis suites on real services
-        run: pnpm --filter @trekk/api exec vitest run test/rls.test.ts test/pg-stores.test.ts test/redis-rate-limiter.test.ts
+      - name: Full API suite on real Postgres and Redis
+        run: pnpm --filter @trekk/api exec vitest run

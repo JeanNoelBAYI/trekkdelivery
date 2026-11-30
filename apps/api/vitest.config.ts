@@ -4,5 +4,6 @@ import { defineConfig } from 'vitest/config';
 // SWC (not esbuild) so decorator metadata is emitted and Nest DI works in tests.
 export default defineConfig({
   plugins: [swc.vite({ module: { type: 'es6' } })],
-  test: { include: ['test/**/*.test.ts'], setupFiles: ['test/setup.ts'] },
+  // Each database test file runs its own in-process Postgres (PGlite, a large WASM heap): cap parallel workers.
+  test: { include: ['test/**/*.test.ts'], setupFiles: ['test/setup.ts'], maxWorkers: 3, minWorkers: 1 },
 });

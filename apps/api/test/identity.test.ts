@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MemoryRateLimiter } from '../src/common/rate-limiter';
 import { ProblemError } from '../src/common/problem';
-import { parseEnv } from '../src/config/env';
+import { DEV_DATA_KEY, parseEnv } from '../src/config/env';
 import {
   base32Decode, base32Encode, hashPassword, hotp, newTotpSecret, passwordNeedsRehash, passwordProblem,
   totpStep, verifyPassword, verifyTotp,
@@ -26,13 +26,13 @@ describe('environment', () => {
   const prod = {
     NODE_ENV: 'production', DATABASE_URL: 'postgresql://u:p@db:5432/t', REDIS_URL: 'redis://r:6379',
     JWT_ACCESS_SECRET: 'change-me-dev-only-xxxxxxxxxxxxxxxxxxxx', JWT_REFRESH_SECRET: 'change-me-dev-only-xxxxxxxxxxxxxxxxxxxx',
-    HASH_PEPPER: 'short-pepper-1234', SMS_PROVIDER: 'console',
+    HASH_PEPPER: 'short-pepper-1234', SMS_PROVIDER: 'console', DATA_ENCRYPTION_KEY: DEV_DATA_KEY,
   };
   it('refuses development secrets and the console SMS sink in production', () => {
     expect(() => parseEnv(prod)).toThrow(/JWT_ACCESS_SECRET[\s\S]*HASH_PEPPER[\s\S]*JWT_REFRESH_SECRET[\s\S]*SMS_PROVIDER/);
   });
   it('accepts real secrets', () => {
-    const env = parseEnv({ ...prod, JWT_ACCESS_SECRET: 'a'.repeat(40), JWT_REFRESH_SECRET: 'b'.repeat(40), HASH_PEPPER: 'c'.repeat(40), SMS_PROVIDER: 'termii' });
+    const env = parseEnv({ ...prod, JWT_ACCESS_SECRET: 'a'.repeat(40), JWT_REFRESH_SECRET: 'b'.repeat(40), HASH_PEPPER: 'c'.repeat(40), SMS_PROVIDER: 'termii', DATA_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64') });
     expect(env.PORT).toBe(3000);
   });
   it('reports missing variables by name', () => {
@@ -176,6 +176,23 @@ describe('refresh sessions', () => {
     await svc.start(TENANT_A.id, 'u1', 'laptop', t0);
     await svc.rotate(a.token, later(1000));
     expect((await svc.listActive('u1', later(2000))).length).toBe(2);
+  });
+  it('a login ends after 90 days however often it is refreshed', async () => {
+    const { svc } = make();
+    const day = 86_400_000;
+    let s = await svc.start(TENANT_A.id, 'u1', null, t0, 'password');
+    for (let d = 20; d <= 80; d += 20) s = await svc.rotate(s.token, later(d * day)); // used every 20 days
+    expect(s.authLevel).toBe('password');
+    expect(s.expiresAt.getTime()).toBe(later(90 * day).getTime()); // capped, not day 80 + 30
+    expect(await code(svc.rotate(s.token, later(90 * day + 1)))).toBe('REFRESH_INVALID');
+  });
+  it('keeps the current device when revoking everything else', async () => {
+    const { svc } = make();
+    const mine = await svc.start(TENANT_A.id, 'u1', 'mine', t0);
+    const other = await svc.start(TENANT_A.id, 'u1', 'other', t0);
+    await svc.revokeAll('u1', 'password_changed', later(1), mine.familyId);
+    expect(await code(svc.rotate(other.token, later(2)))).toBe('REFRESH_INVALID');
+    expect(await code(svc.rotate(mine.token, later(2)))).toBe('NO_ERROR');
   });
 });
 

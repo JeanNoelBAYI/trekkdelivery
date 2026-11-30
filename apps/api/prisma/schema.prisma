@@ -167,20 +167,24 @@ model StaffProfile {
 
 /// One row per refresh token; rows sharing family_id are one device login (rotation + reuse detection).
 model Session {
-  id           String    @id @db.Uuid
-  tenantId     String    @map("tenant_id") @db.Uuid
-  userId       String    @map("user_id") @db.Uuid
-  familyId     String    @map("family_id") @db.Uuid
-  deviceId     String?   @map("device_id") @db.VarChar(100)
-  refreshHash  String    @map("refresh_hash") @db.VarChar(64)
-  ip           String?   @db.Inet
-  userAgent    String?   @map("user_agent") @db.VarChar(300)
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(3)
-  rotatedAt    DateTime? @map("rotated_at") @db.Timestamptz(3)
-  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(3)
-  revokeReason String?   @map("revoke_reason") @db.VarChar(40)
-  user         User      @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
+  id              String    @id @db.Uuid
+  tenantId        String    @map("tenant_id") @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  familyId        String    @map("family_id") @db.Uuid
+  deviceId        String?   @map("device_id") @db.VarChar(100)
+  refreshHash     String    @map("refresh_hash") @db.VarChar(64)
+  ip              String?   @db.Inet
+  userAgent       String?   @map("user_agent") @db.VarChar(300)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz(3)
+  /// Hard cap for the whole login (all rotations). Refresh never extends past it.
+  familyExpiresAt DateTime  @map("family_expires_at") @db.Timestamptz(3)
+  /// otp | password | mfa. Staff roles are only granted to mfa sessions.
+  authLevel       String    @default("otp") @map("auth_level") @db.VarChar(10)
+  rotatedAt       DateTime? @map("rotated_at") @db.Timestamptz(3)
+  revokedAt       DateTime? @map("revoked_at") @db.Timestamptz(3)
+  revokeReason    String?   @map("revoke_reason") @db.VarChar(40)
+  user            User      @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
 
   @@index([familyId])
   @@index([tenantId, userId])

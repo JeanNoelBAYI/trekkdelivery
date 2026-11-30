@@ -5,6 +5,10 @@ import { ProblemFilter } from './common/problem.filter';
 import { RATE_LIMITER, type RateLimiter } from './common/rate-limiter';
 import { ENV, type Env } from './config/env';
 import { HealthController } from './health/health.controller';
+import { AUDIT_WRITER, type AuditWriter } from './audit/audit';
+import { AuthController, MeController } from './identity/auth.controller';
+import { AuthService } from './identity/auth.service';
+import { USER_STORE, type UserStore } from './identity/user-store';
 import { IDEMPOTENCY_STORE, IdempotencyInterceptor, type IdempotencyStore } from './idempotency/idempotency';
 import { AccessGuard } from './identity/access.guard';
 import { OTP_STORE, OtpService, SMS_SENDER, type OtpStore, type SmsSender } from './identity/otp.service';
@@ -23,6 +27,8 @@ export interface Adapters {
   otpStore: OtpStore;
   smsSender: SmsSender;
   rateLimiter: RateLimiter;
+  userStore: UserStore;
+  auditWriter: AuditWriter;
   /** Extra controllers (tests use this to mount probe routes). */
   extraControllers?: Array<new (...args: never[]) => unknown>;
   extraProviders?: Provider[];
@@ -34,7 +40,7 @@ export class AppModule implements NestModule {
     return {
       module: AppModule,
       imports: [DiscoveryModule],
-      controllers: [HealthController, ...(a.extraControllers ?? [])],
+      controllers: [HealthController, AuthController, MeController, ...(a.extraControllers ?? [])],
       providers: [
         { provide: ENV, useValue: env },
         { provide: TENANT_DIRECTORY, useValue: a.tenantDirectory },
@@ -43,9 +49,12 @@ export class AppModule implements NestModule {
         { provide: OTP_STORE, useValue: a.otpStore },
         { provide: SMS_SENDER, useValue: a.smsSender },
         { provide: RATE_LIMITER, useValue: a.rateLimiter },
+        { provide: USER_STORE, useValue: a.userStore },
+        { provide: AUDIT_WRITER, useValue: a.auditWriter },
         TokenService,
         SessionService,
         OtpService,
+        AuthService,
         { provide: APP_FILTER, useClass: ProblemFilter },
         { provide: APP_GUARD, useClass: AccessGuard },
         { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },

@@ -17,17 +17,30 @@ The machine-readable contract is generated from code (NestJS + zod → OpenAPI 3
 `[C]` customer · `[K]` courier · `[M]` merchant · `[A]` tenant admin/ops/support/finance · `[P]` platform console · `[S]` system/webhook
 
 ### Auth & identity
+Status: ✅ = implemented and tested (Phase 2a), ⏳ = later.
 ```
-POST   /auth/otp/request                 [public] {phone, purpose}           rate-limited
-POST   /auth/otp/verify                  [public] → tokens
-POST   /auth/login                       [public] email+password (+TOTP for staff)
-POST   /auth/oauth/{google|apple}        [public]
-POST   /auth/refresh  · POST /auth/logout · GET /auth/sessions · DELETE /auth/sessions/{id}
-POST   /auth/password/forgot · /auth/password/reset
-GET    /me · PATCH /me · DELETE /me (deletion request, NDPA) · GET /me/export
-GET|POST|PATCH|DELETE /me/addresses[/{id}]                               [C]
-POST   /me/devices                       push token registration
+✅ POST   /auth/otp/request      [public] {phone} → 202 {sentTo (masked), expiresAt}. Same answer for unknown numbers
+✅ POST   /auth/otp/verify       [public] {phone, code, deviceId?} → tokens. First verification creates a customer
+✅ POST   /auth/login            [public] {identifier (email|phone), password, totp?, deviceId?} → tokens | 401 MFA_REQUIRED
+✅ POST   /auth/refresh          [public] {refreshToken} → tokens (rotated; roles re-read)
+✅ POST   /auth/logout           session.manage.own → 204
+✅ GET    /auth/sessions         session.manage.own → {data: [{id, deviceId, authLevel, lastRefreshedAt, expiresAt, current}]}
+✅ DELETE /auth/sessions/{id}    session.manage.own → 204 | 404 (not yours)
+✅ POST   /auth/totp/enroll      me.update → {secret, otpauthUri}
+✅ POST   /auth/totp/confirm     me.update {code} → {accessToken, accessTokenExpiresAt, roles} (session upgraded to MFA)
+✅ GET    /me · PATCH /me        me.read / me.update {displayName?, locale?} (unknown fields → 400)
+✅ POST   /me/password           me.update {currentPassword?, newPassword} → 204, signs out other devices
+⏳ POST   /auth/oauth/{google|apple}                      [public]
+⏳ POST   /auth/password/forgot · /auth/password/reset    (needs email delivery)
+⏳ DELETE /me (deletion request, NDPA) · GET /me/export
+⏳ GET|POST|PATCH|DELETE /me/addresses[/{id}]           [C] (Phase 3, with PostGIS)
+⏳ POST   /me/devices                                     push token registration
 ```
+**Tokens response:** `{tokenType, accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, user, mfaEnrollmentRequired, withheldRoles}`. Access token: 10 minutes. Refresh token: 30 days sliding, never past 90 days from the login.
+
+**Staff roles** (ops, support, finance, marketing, super admin, and every tenant-custom role) are only granted to sessions proven with password + authenticator code. A password-only or OTP session gets the user's other roles; `withheldRoles` lists the rest and `mfaEnrollmentRequired` tells the app to start TOTP setup.
+
+**Errors:** `INVALID_CREDENTIALS` (identical for unknown account and wrong password), `MFA_REQUIRED`, `TOTP_INVALID`, `ACCOUNT_SUSPENDED`, `OTP_INVALID`, `OTP_LOCKED`, `REFRESH_INVALID`, `REFRESH_REUSED`, `REFRESH_CONCURRENT`, `RATE_LIMITED` (+ `Retry-After`), `CURRENT_PASSWORD_INVALID`, `VALIDATION_FAILED`.
 
 ### Discovery & catalogue
 ```

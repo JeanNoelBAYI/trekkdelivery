@@ -26,7 +26,11 @@ export class ContextMiddleware implements NestMiddleware {
     const incoming = req.header('x-request-id');
     const requestId = incoming && SAFE_REQUEST_ID.test(incoming) ? incoming : randomUUID();
     res.setHeader('X-Request-Id', requestId);
-    const ctx: RequestContext = { requestId };
+    const ctx: RequestContext = {
+      requestId,
+      ip: req.ip,
+      userAgent: req.header('user-agent')?.slice(0, 300),
+    };
 
     try {
       const slug = req.header('x-tenant')?.trim().toLowerCase();

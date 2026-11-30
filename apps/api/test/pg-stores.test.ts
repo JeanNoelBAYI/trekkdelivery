@@ -10,6 +10,7 @@ import { MemoryRateLimiter } from '../src/common/rate-limiter';
 import { ProblemError } from '../src/common/problem';
 import { RequestContextStore, type TenantRef } from '../src/common/request-context';
 import type { Db } from '../src/db/db';
+import { PgAuditWriter, PgUserStore } from '../src/db/identity-stores';
 import { PgIdempotencyStore, PgOtpStore, PgSessionStore, PgTenantDirectory } from '../src/db/stores';
 import { Idempotent } from '../src/idempotency/idempotency';
 import { Can } from '../src/identity/decorators';
@@ -122,6 +123,8 @@ describe('PgIdempotencyStore through the full HTTP pipeline', () => {
       otpStore: new PgOtpStore(db),
       smsSender: new CapturingSms(),
       rateLimiter: new MemoryRateLimiter(),
+      userStore: new PgUserStore(db),
+      auditWriter: new PgAuditWriter(db),
       extraControllers: [PayProbe],
     }, { logger: false });
     await app.init();

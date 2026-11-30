@@ -9,6 +9,7 @@ import { auditRoutes } from './identity/route-audit';
 export async function createApp(env: Env, adapters: Adapters, opts: { logger?: false } = {}): Promise<INestApplication> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(env, adapters), {
     bodyParser: false, // re-registered below with an explicit size limit
+    abortOnError: false, // throw setup errors to the caller (main logs and exits) instead of process.abort()
     ...(opts.logger === false ? { logger: false } : {}),
   });
   app.disable('x-powered-by');

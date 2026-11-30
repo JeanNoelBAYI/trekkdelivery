@@ -2,7 +2,7 @@ import { RequestContextStore, type TenantRef } from '../common/request-context';
 import { Prisma } from '../generated/prisma/client';
 import type { BeginResult, IdempotencyStore, StoredResponse } from '../idempotency/idempotency';
 import type { OtpChallenge, OtpPurpose, OtpStore } from '../identity/otp.service';
-import type { SessionRow, SessionStore } from '../identity/session.service';
+import type { AuthLevel, SessionRow, SessionStore } from '../identity/session.service';
 import type { TenantDirectory } from '../tenancy/tenant-directory';
 import type { Db } from './db';
 
@@ -79,8 +79,9 @@ export class PgSessionStore implements SessionStore {
     await this.db.inTenant((tx) => tx.session.create({ data: row }), row.tenantId);
   }
 
-  findById(id: string): Promise<SessionRow | null> {
-    return this.db.inTenant((tx) => tx.session.findUnique({ where: { id }, select: SESSION_FIELDS }));
+  async findById(id: string): Promise<SessionRow | null> {
+    const r = await this.db.inTenant((tx) => tx.session.findUnique({ where: { id }, select: SESSION_FIELDS }));
+    return r ? toSession(r) : null;
   }
 
   async markRotated(id: string, at: Date): Promise<boolean> {
@@ -92,23 +93,33 @@ export class PgSessionStore implements SessionStore {
     await this.db.inTenant((tx) => tx.session.updateMany({ where: { familyId, revokedAt: null }, data: { revokedAt: at, revokeReason: reason } }));
   }
 
-  async revokeAllForUser(userId: string, at: Date, reason: string): Promise<void> {
-    await this.db.inTenant((tx) => tx.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: at, revokeReason: reason } }));
+  async revokeAllForUser(userId: string, at: Date, reason: string, exceptFamilyId?: string): Promise<void> {
+    await this.db.inTenant((tx) => tx.session.updateMany({
+      where: { userId, revokedAt: null, ...(exceptFamilyId ? { familyId: { not: exceptFamilyId } } : {}) },
+      data: { revokedAt: at, revokeReason: reason },
+    }));
   }
 
-  listActive(userId: string, now: Date): Promise<SessionRow[]> {
-    return this.db.inTenant((tx) => tx.session.findMany({
+  async upgradeFamily(familyId: string, level: AuthLevel): Promise<void> {
+    await this.db.inTenant((tx) => tx.session.updateMany({ where: { familyId, revokedAt: null }, data: { authLevel: level } }));
+  }
+
+  async listActive(userId: string, now: Date): Promise<SessionRow[]> {
+    const rows = await this.db.inTenant((tx) => tx.session.findMany({
       where: { userId, revokedAt: null, rotatedAt: null, expiresAt: { gt: now } },
       select: SESSION_FIELDS,
       orderBy: { createdAt: 'desc' },
     }));
+    return rows.map(toSession);
   }
 }
 
 const SESSION_FIELDS = {
   id: true, tenantId: true, userId: true, familyId: true, deviceId: true, refreshHash: true,
-  createdAt: true, expiresAt: true, rotatedAt: true, revokedAt: true, revokeReason: true,
+  authLevel: true, createdAt: true, expiresAt: true, familyExpiresAt: true, rotatedAt: true, revokedAt: true, revokeReason: true,
 } as const;
+
+const toSession = (r: Omit<SessionRow, 'authLevel'> & { authLevel: string }): SessionRow => ({ ...r, authLevel: r.authLevel as AuthLevel });
 
 export class PgOtpStore implements OtpStore {
   constructor(private readonly db: Db) {}

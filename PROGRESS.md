@@ -1,6 +1,6 @@
 # Trekk Delivery — Development Progress
 
-Last updated: 2026-11-30 · Current phase: **2a — Foundations (in progress, about two thirds done)**
+Last updated: 2026-11-30 · Current phase: **2a — Foundations (in progress, about three quarters done)**
 
 ## Completed
 | Item | Evidence |
@@ -18,27 +18,30 @@ Last updated: 2026-11-30 · Current phase: **2a — Foundations (in progress, ab
 | **Postgres adapters** | Tenant directory, sessions, OTP, idempotency over Prisma + `pg`. Every tenant transaction sets `app.tenant_id` and `SET LOCAL ROLE trekk_app`, so isolation holds even on a superuser connection. Redis fixed-window rate limiter (Lua) |
 | CI workflow | typecheck + tests + build, plus an integration job on `postgis/postgis:16-3.4` + `redis:7`: migrations (and re-run = no-op), then the DB and Redis suites on real connections |
 | **Local environment** | WSL2 + Docker Desktop installed 2026-11-30. `pnpm infra:up` runs Postgres 16 + PostGIS, Redis 7, SeaweedFS (S3) and Mailpit. Migrations applied; API boots against them and resolves tenants from the database |
+| **Auth endpoints** (live) | Phone OTP sign-up/sign-in, email-or-phone + password login, refresh, logout, list/revoke devices, `GET|PATCH /me`, set/change password (signs out other devices), staff authenticator enrolment. Staff and custom roles are only granted to password + TOTP sessions; OTP/password sessions get the rest and are told to enrol. Roles re-read on every refresh. Login 5/15 min per identifier + 30/15 min per IP, timing-equalised for unknown accounts. TOTP secrets AES-256-GCM encrypted, bound to the user. 90-day hard cap per login. Audit entries for sign-up, logins, failures, logout, revocations, profile, password and MFA changes. See `docs/05-api-spec.md` |
+| **RBAC seed** | Permissions + 9 built-in roles seeded by migration generated from code (`scripts/gen-rbac-seed.mts`); a test fails on drift |
 | Code on GitHub | https://github.com/JeanNoelBAYI/trekkdelivery (private), branch `main` |
 
 ## In progress
-- Phase 2a: auth HTTP endpoints (the services exist; they need the user repository and role loading)
+- Nothing mid-flight. Next: OpenAPI generation + `@trekk/api-client`
 
 ## Outstanding (Phase 2a)
-- [ ] Auth endpoints: `POST /auth/otp/request|verify`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `GET|DELETE /auth/sessions`, staff TOTP enrolment, `GET|PATCH /me`
-- [ ] Load roles from `role_assignments` at login (custom roles), seed `permissions` + system `roles`
 - [ ] Readiness probe (Postgres + Redis) and graceful drain
 - [ ] Outbox publisher worker (`ROLE=worker`)
-- [ ] Audit-writing helper used by sensitive actions + chain verification job
+- [ ] Audit chain verification job (writer is done and used by auth)
 - [ ] OpenAPI generation from zod + `@trekk/api-client`
 - [ ] Design tokens + base web/native components
-- [ ] Demo seed: "Trekk Delivery Demo — Lagos" tenant
+- [ ] Demo seed script: "Trekk Delivery Demo — Lagos" tenant with one user per role
+- [ ] Staff onboarding: invite flow (tenant admin creates staff, first password by email link) and TOTP reset by an admin. Needs email delivery
+- [ ] Password reset by email/SMS (`/auth/password/forgot|reset`)
 
 ## Known issues / limitations
 | Issue | Impact | Plan |
 |---|---|---|
-| Refresh-token expiry slides on every rotation (no absolute cap per login) | A session used at least monthly never ends | Add `family_expires_at` (e.g. 90 days) with the auth endpoints |
 | Tenant directory cache is per process (15 s) | A suspension takes up to 15 s to apply on every pod | Redis cache + invalidation event |
-| `db:migration:new` needs a shadow database configured | Generating the next migration | Add `shadowDatabaseUrl` with the auth work |
+| `db:migration:new` needs a shadow database configured | Migrations are hand-written for now (checked by the test suite on both engines) | Configure `shadowDatabaseUrl` |
+| Access tokens stay valid up to 10 minutes after logout, suspension or role removal | Revocation is not instant for in-flight access tokens | Accepted trade-off (stateless JWT). Shorten TTL or add a Redis deny-list if a tenant needs instant cut-off |
+| A staff member who loses their phone cannot reset TOTP themselves | Locked out of staff powers | Admin TOTP reset (outstanding) |
 | MinIO replaced by SeaweedFS locally | MinIO stopped publishing public images. Only affects local S3 emulation; production is AWS S3 | Revisit when uploads are built (Phase 5) |
 
 ## Technical decisions
@@ -70,3 +73,7 @@ See `docs/00-decisions.md §2` (T1–T14). Phase 2a additions:
 | 2026-11-30 | RLS + Postgres stores on **real Postgres 16** (true concurrency: parallel refresh rotation, 3-request payment burst) | **27/27 passed** |
 | 2026-11-30 | `RedisRateLimiter` on real Redis 7 (cross-connection burst, window expiry) | **4/4 passed** |
 | 2026-11-30 | API on Docker services: tenant from DB, unknown → 404, suspended → 403 | Pass |
+| 2026-11-30 | Auth end to end over HTTP (15): OTP sign-up/in, cross-tenant, devices, logout, suspension, mass-assignment, passwords, brute-force lockout, staff TOTP enrolment + replay, merchant scope | **15/15 passed** (PGlite and real Postgres) |
+| 2026-11-30 | RBAC seed drift + effective-access rules | **6/6 passed** |
+| 2026-11-30 | Whole API suite on real Postgres 16 + Redis 7 | **102/102 passed** |
+| 2026-11-30 | Live API on Docker: OTP request → code in dev log → verify → `PATCH /me` → sessions → refresh; audit rows hash-chained | Pass |

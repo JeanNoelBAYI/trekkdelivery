@@ -5,6 +5,7 @@ import { createApp } from './bootstrap';
 import { RedisRateLimiter } from './common/redis-rate-limiter';
 import { parseEnv } from './config/env';
 import { Db } from './db/db';
+import { PgAuditWriter, PgUserStore } from './db/identity-stores';
 import { PgIdempotencyStore, PgOtpStore, PgSessionStore, PgTenantDirectory } from './db/stores';
 import { ConsoleSmsSender } from './identity/otp.service';
 
@@ -35,6 +36,8 @@ async function main(): Promise<void> {
     otpStore: new PgOtpStore(db),
     smsSender: new ConsoleSmsSender(),
     rateLimiter: new RedisRateLimiter(redis),
+    userStore: new PgUserStore(db),
+    auditWriter: new PgAuditWriter(db),
   });
 
   const close = async () => {

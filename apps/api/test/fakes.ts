@@ -10,6 +10,10 @@ import type { BeginResult, IdempotencyStore, StoredResponse } from '../src/idemp
 import type { OtpChallenge, OtpPurpose, OtpStore, SmsSender } from '../src/identity/otp.service';
 import type { SessionRow, SessionStore } from '../src/identity/session.service';
 import type { TenantDirectory } from '../src/tenancy/tenant-directory';
+import type { AuditRecord, AuditWriter } from '../src/audit/audit';
+import type { UserStore } from '../src/identity/user-store';
+import type { AuthLevel } from '../src/identity/session.service';
+import { DEV_DATA_KEY } from '../src/config/env';
 
 export const TENANT_A: TenantRef = { id: '00000000-0000-4000-8000-00000000000a', slug: 'demo-lagos', status: 'active' };
 export const TENANT_B: TenantRef = { id: '00000000-0000-4000-8000-00000000000b', slug: 'other-co', status: 'active' };
@@ -23,6 +27,7 @@ export function testEnv(overrides: Record<string, string> = {}): Env {
     JWT_ACCESS_SECRET: 'test-access-secret-0123456789',
     JWT_REFRESH_SECRET: 'test-refresh-secret-0123456789',
     HASH_PEPPER: 'test-pepper-0123456789abcdef',
+    DATA_ENCRYPTION_KEY: DEV_DATA_KEY,
     ...overrides,
   });
 }
@@ -79,8 +84,11 @@ export class MemorySessionStore implements SessionStore {
   async revokeFamily(familyId: string, at: Date, reason: string) {
     for (const r of this.rows.values()) if (r.familyId === familyId && !r.revokedAt) Object.assign(r, { revokedAt: at, revokeReason: reason });
   }
-  async revokeAllForUser(userId: string, at: Date, reason: string) {
-    for (const r of this.rows.values()) if (r.userId === userId && !r.revokedAt) Object.assign(r, { revokedAt: at, revokeReason: reason });
+  async revokeAllForUser(userId: string, at: Date, reason: string, exceptFamilyId?: string) {
+    for (const r of this.rows.values()) if (r.userId === userId && !r.revokedAt && r.familyId !== exceptFamilyId) Object.assign(r, { revokedAt: at, revokeReason: reason });
+  }
+  async upgradeFamily(familyId: string, level: AuthLevel) {
+    for (const r of this.rows.values()) if (r.familyId === familyId && !r.revokedAt) r.authLevel = level;
   }
   async listActive(userId: string, now: Date) {
     return [...this.rows.values()].filter((r) => r.userId === userId && !r.revokedAt && !r.rotatedAt && r.expiresAt > now);
@@ -137,6 +145,28 @@ export function memoryAdapters(extra: Partial<Adapters> = {}): Adapters & {
     otpStore: new MemoryOtpStore(),
     smsSender: new CapturingSms(),
     rateLimiter: new MemoryRateLimiter(),
+    // Users live in Postgres: auth flows are tested end to end in auth-http.test.ts. Any use here is a test bug.
+    userStore: unavailable<UserStore>('userStore'),
+    auditWriter: new MemoryAuditWriter(),
     ...extra,
   } as never;
+}
+
+export class MemoryAuditWriter implements AuditWriter {
+  readonly records: AuditRecord[] = [];
+  async write(r: AuditRecord) {
+    this.records.push(r);
+  }
+}
+
+const USER_STORE_METHODS = [
+  'findById', 'findByPhone', 'findByEmail', 'createCustomerByPhone', 'markPhoneVerified', 'updateProfile',
+  'setPasswordHash', 'grants', 'totp', 'setPendingTotp', 'confirmTotp', 'advanceTotpStep',
+] as const satisfies ReadonlyArray<keyof UserStore>;
+
+/** Defines only the store's own methods (Nest probes for lifecycle hooks, which must stay undefined). */
+function unavailable<T extends object>(name: string): T {
+  return Object.fromEntries(USER_STORE_METHODS.map((m) => [m, () => {
+    throw new Error(`${name}.${m} is not available in memory tests`);
+  }])) as T;
 }

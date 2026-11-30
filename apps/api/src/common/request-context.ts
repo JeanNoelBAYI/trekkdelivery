@@ -22,6 +22,9 @@ export interface Principal {
 
 export interface RequestContext {
   readonly requestId: string;
+  /** Client IP (first hop after the trusted load balancer). */
+  readonly ip?: string;
+  readonly userAgent?: string;
   tenant?: TenantRef;
   principal?: Principal;
 }

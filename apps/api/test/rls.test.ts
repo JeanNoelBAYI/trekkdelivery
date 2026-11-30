@@ -28,14 +28,13 @@ const rejects = async (p: Promise<unknown>, pattern: RegExp) => {
 
 beforeAll(async () => {
   db = await testDatabase();
-  // Seed as the migration owner (superuser): two tenants, one user each, one system role, one custom role in B.
+  // Seed as the migration owner (superuser): two tenants, one user each, built-in roles come from the seed migration; one custom role in B.
   await db.exec(`
     INSERT INTO tenants (id, slug, name, status, updated_at) VALUES
       ('${A}', 'demo-lagos', 'Demo Lagos', 'active', now()), ('${B}', 'other-co', 'Other Co', 'active', now());
     INSERT INTO users (id, tenant_id, phone_e164, updated_at) VALUES
       ('${UA}', '${A}', '+2348031234567', now()), ('${UB}', '${B}', '+2348031234567', now());
     INSERT INTO roles (id, tenant_id, key, name, scope_type, is_system) VALUES
-      ('20000000-0000-4000-8000-000000000001', NULL, 'customer', 'Customer', 'tenant', true),
       ('20000000-0000-4000-8000-0000000000b1', '${B}', 'night_ops', 'Night ops', 'tenant', false);
     INSERT INTO tenant_secrets (tenant_id, provider, ciphertext, key_version, updated_at)
       VALUES ('${A}', 'paystack', '\\xdeadbeef', 1, now());
@@ -80,10 +79,10 @@ describe('row-level security', () => {
   });
 
   it('child rows cannot point at a user in another tenant (composite FK)', async () => {
-    await db.exec(`INSERT INTO sessions (id, tenant_id, user_id, family_id, refresh_hash, expires_at)
-      VALUES (gen_random_uuid(), '${A}', '${UA}', gen_random_uuid(), 'h', now() + interval '1 day')`);
-    await rejects(db.exec(`INSERT INTO sessions (id, tenant_id, user_id, family_id, refresh_hash, expires_at)
-      VALUES (gen_random_uuid(), '${A}', '${UB}', gen_random_uuid(), 'h', now() + interval '1 day')`), /foreign key/);
+    await db.exec(`INSERT INTO sessions (id, tenant_id, user_id, family_id, refresh_hash, expires_at, family_expires_at)
+      VALUES (gen_random_uuid(), '${A}', '${UA}', gen_random_uuid(), 'h', now() + interval '1 day', now() + interval '90 days')`);
+    await rejects(db.exec(`INSERT INTO sessions (id, tenant_id, user_id, family_id, refresh_hash, expires_at, family_expires_at)
+      VALUES (gen_random_uuid(), '${A}', '${UB}', gen_random_uuid(), 'h', now() + interval '1 day', now() + interval '90 days')`), /foreign key/);
   });
 
   it('cannot create tenants or domains from the API role', async () => {
@@ -100,7 +99,10 @@ describe('row-level security', () => {
 describe('roles', () => {
   it('sees built-in roles and its own, not other tenants\' custom roles', async () => {
     const r = await asApp(A, (q) => q<{ key: string }>('SELECT key FROM roles ORDER BY key'));
-    expect(r.rows.map((x) => x.key)).toEqual(['customer']);
+    const keys = r.rows.map((x) => x.key);
+    expect(keys).toContain('customer');
+    expect(keys).toContain('tenant_super_admin');
+    expect(keys).not.toContain('night_ops'); // tenant B's custom role
   });
   it('cannot create or edit system roles', async () => {
     await rejects(asApp(A, (q) => q(`INSERT INTO roles (id, tenant_id, key, name, scope_type) VALUES (gen_random_uuid(), NULL, 'god', 'God', 'tenant')`)),
@@ -111,10 +113,10 @@ describe('roles', () => {
   it('cannot assign another tenant\'s custom role', async () => {
     await rejects(asApp(A, (q) => q(`INSERT INTO role_assignments (tenant_id, user_id, role_id) VALUES ($1, $2, '20000000-0000-4000-8000-0000000000b1')`, [A, UA])),
       /does not belong to tenant/);
-    await asApp(A, (q) => q(`INSERT INTO role_assignments (tenant_id, user_id, role_id) VALUES ($1, $2, '20000000-0000-4000-8000-000000000001')`, [A, UA]));
+    await asApp(A, (q) => q(`INSERT INTO role_assignments (tenant_id, user_id, role_id) VALUES ($1, $2, (SELECT id FROM roles WHERE tenant_id IS NULL AND key = 'customer'))`, [A, UA]));
   });
   it('a role cannot be assigned twice to the same user and scope', async () => {
-    await rejects(asApp(A, (q) => q(`INSERT INTO role_assignments (tenant_id, user_id, role_id) VALUES ($1, $2, '20000000-0000-4000-8000-000000000001')`, [A, UA])),
+    await rejects(asApp(A, (q) => q(`INSERT INTO role_assignments (tenant_id, user_id, role_id) VALUES ($1, $2, (SELECT id FROM roles WHERE tenant_id IS NULL AND key = 'customer'))`, [A, UA])),
       /duplicate key/);
   });
 });

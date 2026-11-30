@@ -5,6 +5,9 @@ import { z } from 'zod';
  * with a readable message instead of failing later on the first request.
  */
 const DEV_PLACEHOLDER = /change-me|dev_only|dev-only/i;
+/** Committed in .env.example and tests: refused outside development. */
+export const DEV_DATA_KEY = 'ZGV2LW9ubHktZGF0YS1rZXktMzItYnl0ZXMtbG9uZyE=';
+const KNOWN_DEV_KEYS = new Set([DEV_DATA_KEY]);
 
 const base = z.object({
   NODE_ENV: z.enum(['development', 'test', 'staging', 'production']).default('development'),
@@ -18,6 +21,10 @@ const base = z.object({
   HASH_PEPPER: z.string().min(16),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(600),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
+  /** Hard cap on one login, however often it is refreshed. */
+  SESSION_MAX_DAYS: z.coerce.number().int().positive().default(90),
+  /** 32 bytes, base64. Encrypts sensitive columns (TOTP secrets). Production: data key unwrapped from KMS at boot. */
+  DATA_ENCRYPTION_KEY: z.string().refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64-encoded'),
   SMS_PROVIDER: z.enum(['console', 'termii']).default('console'),
   /** Comma-separated hosts treated as the shared API host (tenant then comes from X-Tenant). */
   SHARED_API_HOSTS: z.string().default('localhost,127.0.0.1'),
@@ -31,6 +38,9 @@ const schema = base.superRefine((e, ctx) => {
     if (DEV_PLACEHOLDER.test(e[key]) || e[key].length < 32) {
       ctx.addIssue({ code: 'custom', path: [key], message: 'must be a real secret of at least 32 characters outside development' });
     }
+  }
+  if (KNOWN_DEV_KEYS.has(e.DATA_ENCRYPTION_KEY)) {
+    ctx.addIssue({ code: 'custom', path: ['DATA_ENCRYPTION_KEY'], message: 'is the public development key' });
   }
   if (e.JWT_ACCESS_SECRET === e.JWT_REFRESH_SECRET) {
     ctx.addIssue({ code: 'custom', path: ['JWT_REFRESH_SECRET'], message: 'must differ from JWT_ACCESS_SECRET' });
