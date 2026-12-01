@@ -13,7 +13,8 @@
     "typecheck": "prisma generate && tsc --noEmit",
     "db:migrate": "prisma migrate deploy",
     "db:migration:new": "prisma migrate diff --from-migrations prisma/migrations --to-schema prisma/schema.prisma --script",
-    "seed:demo": "tsx --env-file=../../.env scripts/seed-demo.ts"
+    "seed:demo": "tsx --env-file=../../.env scripts/seed-demo.ts",
+    "paystack:test-keys": "tsx --env-file=../../.env scripts/set-paystack-test-keys.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11",

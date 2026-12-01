@@ -62,7 +62,7 @@ Resolution: `Order.status` (merchant/payment/customer view) and `Delivery.status
 | Q7 | Hosting in **AWS eu-west-2 (London)**, with cross-border transfer documented in the DPIA. |
 | Q8 | Tenant pricing = **subscription tier + per-delivered-order fee**. Amounts to be set before Phase 7. |
 | Q9 | Insurance/incentives **deferred**, to be decided before courier launch (Phase 5 exit). |
-| Q6 | Still open: is Jino Express the pilot tenant? Development uses a seeded **"Trekk Delivery Demo — Lagos"** tenant. |
+| Q6 | Resolved 2026-12-02: **Jino Express is the pilot tenant**. Development keeps the seeded **"Trekk Delivery Demo — Lagos"** tenant; Jino Express is set up as its own tenant, using Jino's own Paystack account (Q1). |
 
 ### 4.2 Original options (kept for reference)
 
