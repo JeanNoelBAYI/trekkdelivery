@@ -24,6 +24,11 @@ import { GeoService } from './geo/geo.service';
 import { AdminMerchantsController, DiscoveryController, MerchantPortalController } from './catalog/catalog.controller';
 import { CatalogService } from './catalog/catalog.service';
 import { MerchantService } from './catalog/merchant.service';
+import { AdminPricingController, AdminPromotionsController } from './pricing/pricing.controller';
+import { PricingService } from './pricing/pricing.service';
+import { CartController } from './cart/cart.controller';
+import { CartService } from './cart/cart.service';
+import { EstimateRouting, ROUTING, type RoutingProvider } from './routing/routing';
 
 /**
  * Infrastructure adapters are injected, not imported, so the same module runs against
@@ -41,6 +46,8 @@ export interface Adapters {
   /** Postgres for modules that query it directly (geo, catalogue): spatial SQL has no useful in-memory fake. */
   db: Db;
   clock?: Clock;
+  /** Road distance provider. Defaults to the offline estimate (development and tests). */
+  routing?: RoutingProvider;
   /** Extra controllers (tests use this to mount probe routes). */
   extraControllers?: Array<new (...args: never[]) => unknown>;
   extraProviders?: Provider[];
@@ -56,6 +63,7 @@ export class AppModule implements NestModule {
         HealthController, TenantController, AuthController, MeController,
         GeoController, AddressesController, AdminGeoController,
         DiscoveryController, MerchantPortalController, AdminMerchantsController,
+        CartController, AdminPricingController, AdminPromotionsController,
         ...(a.extraControllers ?? []),
       ],
       providers: [
@@ -70,6 +78,9 @@ export class AppModule implements NestModule {
         { provide: AUDIT_WRITER, useValue: a.auditWriter },
         { provide: DB, useValue: a.db },
         { provide: CLOCK, useValue: a.clock ?? systemClock },
+        { provide: ROUTING, useValue: a.routing ?? new EstimateRouting() },
+        PricingService,
+        CartService,
         GeoService,
         MerchantService,
         CatalogService,

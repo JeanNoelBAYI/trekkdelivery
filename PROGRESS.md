@@ -1,6 +1,6 @@
 # Trekk Delivery — Development Progress
 
-Last updated: 2026-12-01 · Current phase: **3 — Core backend: in progress** (slice 1 of 4 done: geo, merchants, catalogue, addresses). Phase 2a complete 2026-12-01
+Last updated: 2026-12-01 · Current phase: **3 — Core backend: in progress** (slices 1–2 of 4 done: geo, merchants, catalogue, addresses; cart, pricing, promotions, quotes). Phase 2a complete 2026-12-01
 
 ## Completed
 | Item | Evidence |
@@ -34,11 +34,16 @@ Last updated: 2026-12-01 · Current phase: **3 — Core backend: in progress** (
 | **Catalogue** | Sections, products (images, dietary tags, age-restricted, size class for dispatch, sold by unit or by kg for grocery), variants (≥ 1, priced in kobo), reusable option groups with min/max, per-branch stock (available + optional count). Edits never delete what orders reference: left-out variants/options are switched off; products are soft-deleted. Price changes audited. **OTC pharmacy only** enforced by a CHECK. Same-merchant triggers stop cross-merchant links in the database |
 | **Discovery** (public, tenant-scoped) | `/merchants?lat&lng`: approved stores whose branch radius reaches the point inside an active zone, one card per store (nearest branch), orderable-now first, category filter, store/product name search with literal wildcards. `/merchants/{id}` with "delivers to this point" per branch. `/branches/{id}/catalog`: menu by section with Money prices, options and availability. Open/closed from `@trekk/domain` `openState` (tested incl. midnight and Saturday→Sunday) |
 | **Test infrastructure** | PostGIS inside PGlite (`@electric-sql/pglite-postgis`). Migrations run once per change into a cached snapshot (`test/global-setup.ts`); each test file starts from it in ~2 s. Generic RLS check: every table with `tenant_id` must have forced RLS and a policy |
+| **Pricing rules** | Tenant default, city or zone rule (most specific wins; one per scope by a unique index). Base + per km of **road distance** + per minute, min/max, rounding, service fee % with min/max, small-order fee, VAT on fees, **surge windows** in city local time (1× to 3×, past-midnight windows). `PUT /admin/pricing-rules` behind `config.manage`, audited; the tenant default cannot be deleted |
+| **Routing facade** | `RoutingProvider`: offline estimate (dev/test), Google Routes adapter (key in a header, distance + duration field mask, 3 s timeout, falls back to the estimate and records it, "no route" → `ROUTE_UNAVAILABLE`), 10-minute cache of real answers. Staging/production refuse to boot without Google |
+| **Cart** | One active cart per customer per branch (partial unique index; concurrent opens safe). Lines validated against the live catalogue: option groups min/max, switched-off options, weight required for per-kg products, stock counts, same merchant (DB trigger too). Identical lines merge. The cart view reprices at current prices and flags lines that changed. Abandon; 404 for other customers' carts |
+| **Promotions** | Codes (any case): percent with cap, fixed, free delivery; platform-, merchant- or split-funded (CHECKs enforce the fields); start/end, merchant-only codes, total budget and per-customer limit (counted from `promo_redemptions`), switch-off. Applying a code is rate limited (10 / 10 min). Admin behind `promotion.manage`, audited, with spend so far |
+| **Quotes** | `POST /carts/{id}/quote`: needs an orderable branch, the customer's own address inside a zone and the branch radius, the minimum order, and a pricing rule. Fees from `@trekk/domain` `computeQuote` (VAT follows the delivery fee actually charged). Unapplied codes come back with the reason. Stored immutable with a SHA-256 of the breakdown, expiring after 10 minutes; ETA = prep + travel |
 | Code on GitHub | https://github.com/JeanNoelBAYI/trekkdelivery (private), branch `main` |
 
 ## In progress
 - **Phase 3, remaining slices** (exit test: cart → quote → order → Paystack test payment → webhook → ORDER_PLACED → balanced ledger):
-  - [ ] Slice 2: cart (one active cart per customer per branch, option validation, stock checks) + routing facade (fake + Google adapter) + pricing/quote engine (immutable 10-minute quotes) + promotions
+  - [x] Slice 2: cart, routing facade, pricing rules + quote engine, promotions (done 2026-12-01)
   - [ ] Slice 3: orders (persisted state machine, outbox events, cancellation policy) + payments module (Paystack test mode, per-tenant keys, signed webhooks, idempotent processing, COD with float cap)
   - [ ] Slice 4: ledger persistence (double entry, balanced per transaction, property tests) + the API-level journey test
 
@@ -62,10 +67,15 @@ Last updated: 2026-12-01 · Current phase: **3 — Core backend: in progress** (
 | Search is `ILIKE` on names | Fine at launch scale; no typo tolerance or relevance ranking | `pg_trgm` or a search index when catalogues grow |
 | Merchants are onboarded by tenant staff | No self-service sign-up, documents or bank details yet | Merchant onboarding flow (Phase 6) |
 | Branch time zone comes from its city | One time zone per city (true for Nigeria) | Revisit for multi-time-zone countries |
+| Promo budgets and per-customer limits are checked when the code is applied and at quote time | Two orders placed at the same moment could both pass | Slice 3 writes the redemption in the order transaction under a lock on the promotion and re-checks there |
+| Quotes have no `scheduledFor` | ASAP delivery only | Add with the order module if a tenant needs scheduled orders |
+| No grocery substitution preference on cart lines | Shoppers can't say "substitute or refund" yet | Add with the merchant order flow (Phase 6) |
+| Route cache is per process | Each API pod looks up the same route once | Move to Redis if Google costs matter |
+| Google Routes uses DRIVE without live traffic | Duration (and per-minute fees, 0 by default) ignore traffic | Traffic-aware routing (pricier SKU) if per-minute pricing is used |
 | MinIO replaced by SeaweedFS locally | MinIO stopped publishing public images. Only affects local S3 emulation; production is AWS S3 | Revisit when uploads are built (Phase 5) |
 
 ## Technical decisions
-See `docs/00-decisions.md §2` (T1–T16). Phase 2a additions:
+See `docs/00-decisions.md §2` (T1–T19). Phase 2a additions:
 - Platform fees are **VAT-exclusive**. Courier pay is a **separate rule** from the customer delivery fee. Revenue is recognised **at delivery**. Partial refunds don't change order status.
 - Handover from `PREPARING` and pickup from `COURIER_ASSIGNED` are allowed deliberately (real-world friction).
 - **T11 Prisma 7 with driver adapters** (`pg` in production, PGlite in tests). The generated client lives in `apps/api/src/generated` (gitignored, regenerated by every script).
@@ -74,6 +84,7 @@ See `docs/00-decisions.md §2` (T1–T16). Phase 2a additions:
 - **T14 Errors:** stable `code`s; ownership failures answer 404, not 403.
 - **T15 Geo and catalogue query Postgres directly** (no store interface / in-memory fake): spatial behaviour can only be tested on PostGIS, which now runs in PGlite.
 - **T16 Catalogue edits never delete referenced rows:** variants and options are switched off, products soft-deleted, so carts and order history stay intact.
+- **T17 Quotes are immutable, hashed snapshots; T18 carts are lenient, quotes strict; T19 road distance with a recorded fallback** (details in the decisions log).
 
 ## Dependencies / blockers
 | Blocker | Needed for | Action |
@@ -112,3 +123,8 @@ See `docs/00-decisions.md §2` (T1–T16). Phase 2a additions:
 | 2026-12-01 | Geo + merchants + catalogue + addresses over HTTP (37): zones (invalid shapes, duplicates, permissions, audit), serviceability incl. other tenant, onboarding + approval checklist, branch outside zone, overlapping hours, menu building, weight pricing rule, discovery (radius, zone, category, search, wildcards, closed hours, pause), menu availability and stock, variant switch-off, soft delete, suspension hides store, cross-merchant 404s and DB triggers, OTC-only, addresses (default, partial edit, ownership, cap) | **37/37 passed** |
 | 2026-12-01 | Whole API suite on real Postgres 16 + PostGIS 3.4 + Redis 7 | **151/151 passed** (PGlite + PostGIS: 147 + 4 Redis skipped) |
 | 2026-12-01 | Migration on Docker Postgres; `pnpm seed:demo` run twice (row counts unchanged); live API: serviceability, discovery of the 4 stores with distances and next opening, grocery menu with per-kg pricing | Pass |
+| 2026-12-01 | `@trekk/domain` surge windows: local time, highest overlapping multiplier, Saturday-night into Sunday, 1x-3x bounds | **4/4 passed** (domain total 59/59) |
+| 2026-12-01 | Cart + pricing + promotions + quotes over HTTP (32): one active cart per branch (API and unique index), privacy (other customer, other tenant, anonymous), option min/max, duplicates, switched-off and foreign options, merging, edits, stock caps, catalogue changes flagged (stock, soft delete, option off, price change), per-kg pricing, small-order fee, no pricing rule, rule permissions and audit, empty cart, other people's addresses, outside zone and radius, closed, paused, after hours, minimum order, exact fee arithmetic, immutable hashed quote (owner and API role), zone rule and lunch surge, estimate fallback label, promo creation and validation, percent cap, merchant-funded free delivery with VAT, minimum spend not met, wrong store, expired, unknown, per-customer limit, budget, switch-off, guess rate limit, abandon | **32/32 passed** |
+| 2026-12-01 | Routing (8): estimate maths, Google request shape (key in header, field mask), no route, fallback on error/HTTP 403/timeout, cache TTL and estimate not cached; env: production needs Google + key | **8/8 + 2 env passed** |
+| 2026-12-01 | Whole API suite on real Postgres 16 + PostGIS 3.4 + Redis 7 | **191/191 passed** (PGlite + PostGIS: 187 + 4 Redis skipped). Repo typecheck 8/8 |
+| 2026-12-01 | Migration on Docker Postgres; seed run twice (2 pricing rules, 3 codes, stable); live API as the demo customer: SMS sign-in, address, protein choice enforced, store closed before 08:00 refused (BRANCH_CLOSED), then quotes after opening: Mama Put 2 x jollof + WELCOME10 = ₦6,567.50, FreshMart 2 kg tomatoes = ₦3,806.25 (both checked by hand); OTP limit refused a 4th code | Pass |

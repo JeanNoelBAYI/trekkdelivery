@@ -80,6 +80,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/pricing-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Delivery and service fee rules */
+        get: operations["adminListPricingRules"];
+        /**
+         * Create or replace the rule for a scope
+         * @description Scope is the tenant default (no city, no zone), a city or a zone. The most specific rule applies to a delivery address.
+         */
+        put: operations["adminPutPricingRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/pricing-rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a city or zone rule */
+        delete: operations["adminDeletePricingRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/promotions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Promo codes with spend so far */
+        get: operations["adminListPromotions"];
+        put?: never;
+        /**
+         * Create a promo code
+         * @description Platform-, merchant- or split-funded. The funding source decides who pays for the discount in the ledger.
+         */
+        post: operations["adminCreatePromotion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/promotions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Switch off, extend, or change limits */
+        patch: operations["adminUpdatePromotion"];
+        trace?: never;
+    };
     "/admin/zones": {
         parameters: {
             query?: never;
@@ -291,6 +367,124 @@ export interface paths {
         get: operations["getBranchCatalog"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/carts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My active carts, one per store branch */
+        get: operations["listCarts"];
+        put?: never;
+        /**
+         * Get or start my cart for a branch
+         * @description Idempotent: returns the existing active cart for this branch when there is one.
+         */
+        post: operations["openCart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/carts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A cart priced at current prices, with any problems per line */
+        get: operations["getCart"];
+        put?: never;
+        post?: never;
+        /** Empty and close a cart */
+        delete: operations["abandonCart"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/carts/{id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an item with its options
+         * @description The same item with the same options and note is merged into one line.
+         */
+        post: operations["addCartItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/carts/{id}/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a line */
+        delete: operations["removeCartItem"];
+        options?: never;
+        head?: never;
+        /** Change quantity, weight, options or note */
+        patch: operations["updateCartItem"];
+        trace?: never;
+    };
+    "/carts/{id}/promo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply a promo code
+         * @description Checks the code exists, is live, is for this store and is within your limit. The minimum spend is checked by the quote.
+         */
+        post: operations["applyPromo"];
+        /** Remove the promo code */
+        delete: operations["removePromo"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/carts/{id}/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Price the cart for delivery to a saved address
+         * @description Returns an immutable quote valid for 10 minutes: items, delivery fee (road distance, surge), service fee, small-order fee, VAT on fees, tip and discount. Orders reference the quote id; clients never send prices.
+         */
+        post: operations["quoteCart"];
         delete?: never;
         options?: never;
         head?: never;
@@ -718,6 +912,9 @@ export interface components {
             /** @enum {string} */
             category?: "food" | "grocery" | "pharmacy" | "retail";
         };
+        ApplyPromoInput: {
+            code: string;
+        };
         BranchCatalog: {
             merchant: {
                 id: string;
@@ -758,6 +955,91 @@ export interface components {
                 } | null;
                 pausedUntil: string | null;
             };
+        };
+        Cart: {
+            id: string;
+            /** @enum {string} */
+            status: "active" | "checkout" | "converted" | "abandoned";
+            merchant: {
+                id: string;
+                brandName: string;
+                category: string;
+            };
+            branch: {
+                id: string;
+                name: string;
+                minOrder: components["schemas"]["Money"];
+                acceptsCod: boolean;
+                status: {
+                    /** @description Open now: switched on, not paused, inside opening hours */
+                    orderable: boolean;
+                    /** @description Local HH:MM */
+                    closesAt: string | null;
+                    /** @description Next opening when closed */
+                    opensAt: {
+                        weekday: number;
+                        time: string;
+                    } | null;
+                    pausedUntil: string | null;
+                };
+            };
+            lines: components["schemas"]["CartLine"][];
+            itemCount: number;
+            /** @description Lines without issues. Fees come with a quote */
+            subtotal: components["schemas"]["Money"];
+            promotion: {
+                code: string;
+                name: string;
+            } | null;
+            /** @description Lines all orderable, the branch open, and the minimum order met */
+            canCheckout: boolean;
+            /** @description ISO-8601 UTC */
+            updatedAt: string;
+        };
+        CartItemInput: {
+            /** Format: uuid */
+            variantId: string;
+            /** @default 1 */
+            quantity?: number;
+            /** @description Products sold by weight: grams per unit. Required for them, refused for others */
+            weightG?: number;
+            /**
+             * @description Selected options, e.g. the chosen protein
+             * @default []
+             */
+            optionIds?: string[];
+            note?: string;
+        };
+        CartItemUpdate: {
+            quantity?: number;
+            weightG?: number;
+            optionIds?: string[];
+            note?: string | null;
+        };
+        CartLine: {
+            id: string;
+            productId: string;
+            productName: string;
+            variantId: string;
+            variantName: string;
+            /** @enum {string} */
+            soldBy: "unit" | "weight";
+            quantity: number;
+            weightG: number | null;
+            options: {
+                id: string;
+                name: string;
+                priceDelta: components["schemas"]["Money"];
+            }[];
+            note: string | null;
+            /** @description Current price including options (and weight) */
+            unitPrice: components["schemas"]["Money"];
+            lineTotal: components["schemas"]["Money"];
+            /** @description Empty when the line can be ordered. Fix or remove lines with issues before quoting */
+            issues: ("unavailable" | "out_of_stock" | "insufficient_stock" | "options_invalid" | "weight_invalid")[];
+        };
+        CartList: {
+            data: components["schemas"]["Cart"][];
         };
         CatalogProduct: {
             id: string;
@@ -1117,6 +1399,10 @@ export interface components {
         OpenApiDocument: {
             [key: string]: unknown;
         };
+        OpenCartInput: {
+            /** Format: uuid */
+            branchId: string;
+        };
         OptionGroupBody: {
             name: string;
             /** @default 0 */
@@ -1167,6 +1453,92 @@ export interface components {
             lat: number;
             lng: number;
         };
+        PricingRule: {
+            id: string;
+            /** @enum {string} */
+            scope: "tenant" | "city" | "zone";
+            cityId: string | null;
+            zoneId: string | null;
+            baseFee: components["schemas"]["Money"];
+            perKm: components["schemas"]["Money"];
+            perMinute: components["schemas"]["Money"];
+            minFee: components["schemas"]["Money"];
+            maxFee: components["schemas"]["Money"] | null;
+            roundTo: number;
+            serviceFeeBps: number;
+            serviceFeeMin: components["schemas"]["Money"];
+            serviceFeeMax: components["schemas"]["Money"] | null;
+            smallOrderThreshold: components["schemas"]["Money"];
+            smallOrderFee: components["schemas"]["Money"];
+            feeVatBps: number;
+            surge: {
+                weekdays: number[];
+                from: string;
+                to: string;
+                bps: number;
+            }[];
+            /** @description ISO-8601 UTC */
+            updatedAt: string;
+        };
+        PricingRuleInput: {
+            /**
+             * @description Set for a city rule. Leave both null for the tenant default
+             * @default null
+             */
+            cityId?: string | null;
+            /**
+             * @description Set for a zone rule (most specific)
+             * @default null
+             */
+            zoneId?: string | null;
+            /** @description Minor units in the tenant currency (kobo for NGN) */
+            baseFee: number;
+            /** @description Per kilometre of road distance */
+            perKm: number;
+            /**
+             * @description Minor units in the tenant currency (kobo for NGN)
+             * @default 0
+             */
+            perMinute?: number;
+            /** @description Minor units in the tenant currency (kobo for NGN) */
+            minFee: number;
+            /** @default null */
+            maxFee?: number | null;
+            /**
+             * @description Round the delivery fee to this many minor units (5000 = ₦50)
+             * @default 5000
+             */
+            roundTo?: number;
+            /** @description Percent of the item subtotal in basis points (500 = 5%) */
+            serviceFeeBps: number;
+            /**
+             * @description Minor units in the tenant currency (kobo for NGN)
+             * @default 0
+             */
+            serviceFeeMin?: number;
+            /** @default null */
+            serviceFeeMax?: number | null;
+            /**
+             * @description Below this subtotal the small-order fee applies. 0 = off
+             * @default 0
+             */
+            smallOrderThreshold?: number;
+            /**
+             * @description Minor units in the tenant currency (kobo for NGN)
+             * @default 0
+             */
+            smallOrderFee?: number;
+            /**
+             * @description VAT on delivery, service and small-order fees (Nigeria 7.5% = 750)
+             * @default 750
+             */
+            feeVatBps?: number;
+            /** @default [] */
+            surge?: components["schemas"]["SurgeWindow"][];
+        };
+        PricingRuleList: {
+            data: components["schemas"]["PricingRule"][];
+        };
         Problem: {
             /** @description Documentation URL for this error type */
             type: string;
@@ -1184,6 +1556,87 @@ export interface components {
                 message: string;
             }[];
         };
+        Promotion: {
+            id: string;
+            code: string;
+            name: string;
+            /** @enum {string} */
+            type: "percent" | "fixed" | "free_delivery";
+            percentBps: number | null;
+            amount: components["schemas"]["Money"] | null;
+            maxDiscount: components["schemas"]["Money"] | null;
+            minSubtotal: components["schemas"]["Money"];
+            /** @enum {string} */
+            funding: "platform" | "merchant" | "split";
+            merchantShareBps: number | null;
+            merchantId: string | null;
+            startsAt: string | null;
+            endsAt: string | null;
+            budget: components["schemas"]["Money"] | null;
+            /** @description Discount given so far through placed orders */
+            spent: components["schemas"]["Money"];
+            perUserLimit: number | null;
+            active: boolean;
+            /** @description ISO-8601 UTC */
+            createdAt: string;
+        };
+        PromotionInput: {
+            code: string;
+            name: string;
+            /** @enum {string} */
+            type: "percent" | "fixed" | "free_delivery";
+            /** @description percent only: 1000 = 10% */
+            percentBps?: number;
+            /** @description fixed only */
+            amount?: number;
+            /**
+             * @description Cap on the discount
+             * @default null
+             */
+            maxDiscount?: number | null;
+            /**
+             * @description Minor units in the tenant currency (kobo for NGN)
+             * @default 0
+             */
+            minSubtotal?: number;
+            /**
+             * @default platform
+             * @enum {string}
+             */
+            funding?: "platform" | "merchant" | "split";
+            /** @description split only: the merchant share */
+            merchantShareBps?: number;
+            /**
+             * @description Limit the code to one merchant. Required when the merchant funds any of it
+             * @default null
+             */
+            merchantId?: string | null;
+            /** @default null */
+            startsAt?: string | null;
+            /** @default null */
+            endsAt?: string | null;
+            /**
+             * @description Total discount this code may give. Null = unlimited
+             * @default null
+             */
+            budget?: number | null;
+            /** @default null */
+            perUserLimit?: number | null;
+        };
+        PromotionList: {
+            data: components["schemas"]["Promotion"][];
+        };
+        /** @description Code, type, amount and funding are fixed once created: make a new code instead */
+        PromotionUpdate: {
+            name?: string;
+            active?: boolean;
+            maxDiscount?: number | null;
+            /** @description Minor units in the tenant currency (kobo for NGN) */
+            minSubtotal?: number;
+            endsAt?: string | null;
+            budget?: number | null;
+            perUserLimit?: number | null;
+        };
         PublicUser: {
             id: string;
             phone: string | null;
@@ -1194,6 +1647,68 @@ export interface components {
             hasPassword: boolean;
             /** @description Roles active in this session (staff roles need an MFA session) */
             roles: string[];
+        };
+        Quote: {
+            /** @description Send this to place the order before it expires */
+            id: string;
+            cartId: string;
+            /** @description ISO-8601 UTC */
+            expiresAt: string;
+            lines: {
+                variantId: string;
+                name: string;
+                quantity: number;
+                weightG: number | null;
+                options: string[];
+                unitPrice: components["schemas"]["Money"];
+                lineTotal: components["schemas"]["Money"];
+            }[];
+            subtotal: components["schemas"]["Money"];
+            deliveryFee: components["schemas"]["Money"];
+            serviceFee: components["schemas"]["Money"];
+            smallOrderFee: components["schemas"]["Money"];
+            /** @description VAT on delivery, service and small-order fees */
+            feeVat: components["schemas"]["Money"];
+            tip: components["schemas"]["Money"];
+            /** @description Item discount plus delivery discount */
+            discount: components["schemas"]["Money"];
+            total: components["schemas"]["Money"];
+            /** @description 10000 = no surge */
+            surgeBps: number;
+            promotion: {
+                code: string;
+                applied: boolean;
+                /** @description Why the code did not apply, e.g. min_subtotal_not_met */
+                rejection?: string;
+                message?: string;
+            } | null;
+            delivery: {
+                address: {
+                    id: string;
+                    label: string;
+                    formatted: string;
+                };
+                zone: {
+                    id: string;
+                    name: string;
+                };
+                /** @description Road distance */
+                distanceM: number;
+                durationS: number;
+                /** @description google, or estimate when road data was unavailable */
+                routeProvider: string;
+                /** @description Preparation plus travel */
+                etaMinutes: number;
+            };
+        };
+        QuoteInput: {
+            /** Format: uuid */
+            addressId: string;
+            /**
+             * @description Goes entirely to the rider
+             * @default 0
+             */
+            tip?: number;
         };
         RefreshBody: {
             refreshToken: string;
@@ -1248,6 +1763,15 @@ export interface components {
             /** @enum {string} */
             status: "pending" | "approved" | "suspended";
             reason: string;
+        };
+        SurgeWindow: {
+            /** @description Local weekdays the window starts on, 0 = Sunday */
+            weekdays: number[];
+            from: string;
+            /** @description Before `from` = runs past midnight */
+            to: string;
+            /** @description Multiplier in basis points: 12000 = 1.2× */
+            bps: number;
         };
         TenantProfile: {
             slug: string;
@@ -1656,6 +2180,266 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminMerchant"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminListPricingRules: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PricingRuleList"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminPutPricingRule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PricingRuleInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PricingRule"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminDeletePricingRule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminListPromotions: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromotionList"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminCreatePromotion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromotionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Promotion"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminUpdatePromotion: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromotionUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Promotion"];
                 };
             };
             /** @description Client error. See `code` and x-error-codes. */
@@ -2221,6 +3005,452 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BranchCatalog"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listCarts: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CartList"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    openCart: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenCartInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cart"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getCart: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cart"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    abandonCart: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    addCartItem: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CartItemInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cart"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    removeCartItem: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cart"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateCartItem: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CartItemUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cart"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    applyPromo: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyPromoInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cart"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    removePromo: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cart"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    quoteCart: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuoteInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Quote"];
                 };
             };
             /** @description Client error. See `code` and x-error-codes. */

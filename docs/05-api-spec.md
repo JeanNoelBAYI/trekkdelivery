@@ -81,10 +81,13 @@ Money is always `{amount, currency}` in minor units (kobo). Branch `status`: `{o
 
 ### Cart, quote, checkout
 ```
-GET    /carts · POST /carts {branchId}                    [C]
-POST   /carts/{id}/items · PATCH|DELETE /carts/{id}/items/{itemId}
-POST   /carts/{id}/promo {code} · DELETE /carts/{id}/promo
-POST   /carts/{id}/quote {addressId, tip, scheduledFor?}  → price_quote (expires 10 min)
+✅ GET    /carts · POST /carts {branchId}                 [C] cart.manage.own; POST is get-or-create (one active cart per branch)
+✅ GET    /carts/{id} · DELETE /carts/{id} (abandon)      lines priced at current catalogue, per-line issues, canCheckout
+✅ POST   /carts/{id}/items · PATCH|DELETE /carts/{id}/items/{itemId}   (CART_ITEM_INVALID, CART_FULL, CART_NOT_ACTIVE)
+✅ POST   /carts/{id}/promo {code} · DELETE /carts/{id}/promo           (PROMO_INVALID; 10 tries / 10 min)
+✅ POST   /carts/{id}/quote {addressId, tip}               → immutable price_quote, expires 10 min
+       (CART_EMPTY, CART_HAS_ISSUES, BRANCH_CLOSED, OUT_OF_ZONE, OUT_OF_DELIVERY_RANGE, BELOW_MINIMUM_ORDER,
+        PRICING_NOT_CONFIGURED, ROUTE_UNAVAILABLE). scheduledFor: later (scheduled orders not in v1 core)
 POST   /orders {cartId, quoteId, paymentMethod, instructions}  Idempotency-Key required
        → {order, payment: {provider, authorizationUrl|accessCode|ussdCode|bankAccount}}
 POST   /orders/{id}/payment/retry
@@ -158,7 +161,8 @@ GET  /admin/reports/{type}.csv
 
 ### Marketing, support, notifications
 ```
-CRUD /admin/promotions · /admin/campaigns · /admin/segments · /admin/banners · /admin/featured
+✅ GET|POST /admin/promotions · PATCH /admin/promotions/{id}   promotion.manage (percent | fixed | free_delivery; platform | merchant | split funding; dates, budget, per-customer limit; PROMO_CODE_TAKEN)
+CRUD /admin/campaigns · /admin/segments · /admin/banners · /admin/featured
 POST /admin/campaigns/{id}/send
 POST /support/tickets [C|K|M] · GET /support/tickets/mine · POST /support/tickets/{id}/messages
 GET  /admin/tickets?queue · PATCH /admin/tickets/{id} · POST /admin/tickets/{id}/notes (internal)
@@ -168,7 +172,8 @@ POST /admin/disputes/{id}/resolve {outcome, refundAmount?}
 ### Tenant super admin
 ```
 CRUD /admin/roles · /admin/staff (invite) · /admin/cities · /admin/zones (GeoJSON)
-CRUD /admin/pricing-rules · /admin/tax-rules · /admin/commission-rules · /admin/settings
+✅ GET|PUT /admin/pricing-rules · DELETE /admin/pricing-rules/{id}   config.manage (scope: tenant default, city or zone; surge windows; PRICING_DEFAULT_REQUIRED)
+CRUD /admin/tax-rules · /admin/commission-rules · /admin/settings
 PUT  /admin/integrations/{psp|sms|email|maps} (write-only secrets) · POST …/test
 GET  /admin/audit-logs?actor&entity&action · GET|PUT /admin/feature-flags
 PUT  /admin/branding · /admin/legal-pages

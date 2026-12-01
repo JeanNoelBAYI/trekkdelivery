@@ -8,6 +8,7 @@ import { Db } from './db/db';
 import { PgAuditWriter, PgUserStore } from './db/identity-stores';
 import { PgIdempotencyStore, PgOtpStore, PgSessionStore, PgTenantDirectory } from './db/stores';
 import { ConsoleSmsSender } from './identity/otp.service';
+import { routingFromEnv } from './routing/routing';
 
 async function main(): Promise<void> {
   const env = parseEnv(process.env);
@@ -39,6 +40,7 @@ async function main(): Promise<void> {
     userStore: new PgUserStore(db),
     auditWriter: new PgAuditWriter(db),
     db,
+    routing: routingFromEnv(env),
   });
 
   const close = async () => {

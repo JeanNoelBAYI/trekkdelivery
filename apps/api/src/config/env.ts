@@ -29,12 +29,18 @@ const base = z.object({
   /** Development only: the console SMS sink also appends messages here (used by end-to-end tests). */
   DEV_SMS_OUTBOX_FILE: z.string().optional(),
   /** Comma-separated hosts treated as the shared API host (tenant then comes from X-Tenant). */
+  /** Road distance for delivery fees. `estimate` (straight line x detour) is for development and tests only. */
+  MAPS_PROVIDER: z.enum(['estimate', 'google']).default('estimate'),
+  GOOGLE_MAPS_SERVER_KEY: z.string().optional(),
   SHARED_API_HOSTS: z.string().default('localhost,127.0.0.1'),
 });
 
 export type Env = z.infer<typeof base> & { sharedApiHosts: ReadonlySet<string> };
 
 const schema = base.superRefine((e, ctx) => {
+  if (e.MAPS_PROVIDER === 'google' && !e.GOOGLE_MAPS_SERVER_KEY) {
+    ctx.addIssue({ code: 'custom', path: ['GOOGLE_MAPS_SERVER_KEY'], message: 'is required when MAPS_PROVIDER=google' });
+  }
   if (e.NODE_ENV !== 'production' && e.NODE_ENV !== 'staging') return;
   for (const key of ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET', 'HASH_PEPPER'] as const) {
     if (DEV_PLACEHOLDER.test(e[key]) || e[key].length < 32) {
@@ -46,6 +52,9 @@ const schema = base.superRefine((e, ctx) => {
   }
   if (e.JWT_ACCESS_SECRET === e.JWT_REFRESH_SECRET) {
     ctx.addIssue({ code: 'custom', path: ['JWT_REFRESH_SECRET'], message: 'must differ from JWT_ACCESS_SECRET' });
+  }
+  if (e.MAPS_PROVIDER === 'estimate') {
+    ctx.addIssue({ code: 'custom', path: ['MAPS_PROVIDER'], message: 'delivery fees need road distance outside development (google)' });
   }
   if (e.SMS_PROVIDER === 'console') {
     ctx.addIssue({ code: 'custom', path: ['SMS_PROVIDER'], message: 'the console SMS sink is development-only' });

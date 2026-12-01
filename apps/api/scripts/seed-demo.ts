@@ -73,6 +73,7 @@ async function main() {
       );
     }
     await seedGeoAndStores(db, tenantId);
+    await seedPricingAndPromos(db, tenantId);
     await db.query('COMMIT');
   } catch (e) {
     await db.query('ROLLBACK');
@@ -88,6 +89,8 @@ async function main() {
   })));
   console.log(`Staff password: ${PASSWORD} (override with DEMO_PASSWORD). Staff get their staff powers after setting up an authenticator app.\n`);
   console.log('Zones: Lekki Phase 1, Victoria Island, Ikoyi (approximate demo shapes). Stores: one per category, all approved.');
+  console.log('Pricing: ₦500 + ₦100/km (₦500 to ₦3,000), 5% service fee, ₦200 small-order fee under ₦3,000, 7.5% VAT on fees, 1.2× weekday lunch surge in Lekki.');
+  console.log('Promo codes: WELCOME10, FREEDELIVERY, MAMAPUT500.');
   console.log(`Try: GET /v1/merchants?lat=${DEMO_POINT.lat}&lng=${DEMO_POINT.lng} with header X-Tenant: demo-lagos\n`);
 }
 
@@ -235,6 +238,33 @@ async function seedGeoAndStores(db: pg.Client, tenantId: string) {
           `INSERT INTO product_option_groups (tenant_id, product_id, group_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, [tenantId, pid, groupId]);
       }
     }
+  }
+}
+
+// ───────────── Pricing and promotions (Phase 3 slice 2) ─────────────
+
+async function seedPricingAndPromos(db: pg.Client, tenantId: string) {
+  const cols = `(tenant_id, zone_id, base_fee_kobo, per_km_kobo, min_fee_kobo, max_fee_kobo, round_to_kobo, service_fee_bps,
+    service_fee_min_kobo, service_fee_max_kobo, small_order_threshold_kobo, small_order_fee_kobo, fee_vat_bps, surge)`;
+  const values = `($1, $2, 50000, 10000, 50000, 300000, 5000, 500, 10000, 100000, 300000, 20000, 750, $3)`;
+  // Tenant default, plus a Lekki zone rule with a weekday lunch surge (12:00 to 14:00, 1.2×). Replaced on every run.
+  await db.query('DELETE FROM pricing_rules WHERE tenant_id = $1', [tenantId]);
+  await db.query(`INSERT INTO pricing_rules ${cols} VALUES ${values}`, [tenantId, null, '[]']);
+  await db.query(`INSERT INTO pricing_rules ${cols} VALUES ${values}`,
+    [tenantId, ZONES[0]!.id, JSON.stringify([{ weekdays: [1, 2, 3, 4, 5], from: '12:00', to: '14:00', bps: 12000 }])]);
+
+  const promos = [
+    { code: 'WELCOME10', name: 'Welcome: 10% off, up to ₦1,000', type: 'percent', percent: 1000, amount: null, max: 100000, min: 0, funding: 'platform', merchant: null, perUser: 1 },
+    { code: 'FREEDELIVERY', name: 'Free delivery over ₦5,000', type: 'free_delivery', percent: null, amount: null, max: null, min: 500000, funding: 'platform', merchant: null, perUser: null },
+    { code: 'MAMAPUT500', name: '₦500 off Mama Put Kitchen (shared with the store)', type: 'fixed', percent: null, amount: 50000, max: null, min: 300000, funding: 'split', merchant: MERCHANT_ID, perUser: 3 },
+  ];
+  for (const p of promos) {
+    await db.query(
+      `INSERT INTO promotions (tenant_id, code, name, type, percent_bps, amount_kobo, max_discount_kobo, min_subtotal_kobo, funding,
+         merchant_share_bps, merchant_id, per_user_limit)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+       ON CONFLICT (tenant_id, code) DO UPDATE SET active = true, name = EXCLUDED.name`,
+      [tenantId, p.code, p.name, p.type, p.percent, p.amount, p.max, p.min, p.funding, p.funding === 'split' ? 5000 : null, p.merchant, p.perUser]);
   }
 }
 

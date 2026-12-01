@@ -140,12 +140,14 @@ model User {
   updatedAt       DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt       DateTime?  @map("deleted_at") @db.Timestamptz(3)
 
-  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  staffProfile    StaffProfile?
-  sessions        Session[]
-  devices         Device[]
-  roleAssignments RoleAssignment[] @relation("assignee")
-  addresses       Address[]
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  staffProfile     StaffProfile?
+  sessions         Session[]
+  devices          Device[]
+  roleAssignments  RoleAssignment[]  @relation("assignee")
+  addresses        Address[]
+  carts            Cart[]
+  promoRedemptions PromoRedemption[]
 
   /// A person can be a customer of two tenants: separate rows, unique per tenant.
   @@unique([tenantId, phoneE164])
@@ -359,19 +361,20 @@ model IdempotencyKey {
 // geo and catalogue modules use SQL for those columns. GIST indexes live in the raw-SQL migration.
 
 model City {
-  id          String                                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId    String                                @map("tenant_id") @db.Uuid
-  name        String                                @db.VarChar(80)
-  countryCode String                                @default("NG") @map("country_code") @db.Char(2)
+  id           String                                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId     String                                @map("tenant_id") @db.Uuid
+  name         String                                @db.VarChar(80)
+  countryCode  String                                @default("NG") @map("country_code") @db.Char(2)
   /// IANA time zone. Opening hours of branches in this city are local to it.
-  timezone    String                                @default("Africa/Lagos") @db.VarChar(40)
-  center      Unsupported("geography(Point, 4326)")
-  active      Boolean                               @default(true)
-  createdAt   DateTime                              @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime                              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
-  tenant      Tenant                                @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  zones       DeliveryZone[]
-  branches    MerchantBranch[]
+  timezone     String                                @default("Africa/Lagos") @db.VarChar(40)
+  center       Unsupported("geography(Point, 4326)")
+  active       Boolean                               @default(true)
+  createdAt    DateTime                              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime                              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant       Tenant                                @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  zones        DeliveryZone[]
+  branches     MerchantBranch[]
+  pricingRules PricingRule[]
 
   @@unique([tenantId, name])
   @@unique([tenantId, id])
@@ -391,6 +394,7 @@ model DeliveryZone {
   createdAt    DateTime                                     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime                                     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   city         City                                         @relation(fields: [tenantId, cityId], references: [tenantId, id], onDelete: Restrict)
+  pricingRules PricingRule[]
 
   @@unique([tenantId, cityId, name])
   @@unique([tenantId, id])
@@ -454,6 +458,7 @@ model Merchant {
   categories   ProductCategory[]
   products     Product[]
   optionGroups OptionGroup[]
+  promotions   Promotion[]
 
   @@unique([tenantId, id])
   @@index([tenantId, status])
@@ -485,6 +490,7 @@ model MerchantBranch {
   city            City                                  @relation(fields: [tenantId, cityId], references: [tenantId, id], onDelete: Restrict)
   hours           OpeningHours[]
   inventory       Inventory[]
+  carts           Cart[]
 
   @@unique([tenantId, id])
   @@index([tenantId, merchantId])
@@ -581,6 +587,7 @@ model ProductVariant {
   active    Boolean     @default(true)
   product   Product     @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Cascade)
   inventory Inventory[]
+  cartItems CartItem[]
 
   @@unique([tenantId, id])
   @@index([tenantId, productId])
@@ -644,4 +651,170 @@ model Inventory {
 
   @@id([branchId, variantId])
   @@map("inventory")
+}
+
+// ═════════════ Phase 3 slice 2: pricing rules, carts, quotes, promotions ═════════════
+
+/// Delivery and service fees. Most specific wins: zone, then city, then the tenant default (both null).
+model PricingRule {
+  id                      String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId                String        @map("tenant_id") @db.Uuid
+  cityId                  String?       @map("city_id") @db.Uuid
+  zoneId                  String?       @map("zone_id") @db.Uuid
+  baseFeeKobo             BigInt        @map("base_fee_kobo")
+  perKmKobo               BigInt        @map("per_km_kobo")
+  perMinKobo              BigInt        @default(0) @map("per_min_kobo")
+  minFeeKobo              BigInt        @map("min_fee_kobo")
+  maxFeeKobo              BigInt?       @map("max_fee_kobo")
+  roundToKobo             Int           @default(5000) @map("round_to_kobo")
+  serviceFeeBps           Int           @map("service_fee_bps")
+  serviceFeeMinKobo       BigInt        @default(0) @map("service_fee_min_kobo")
+  serviceFeeMaxKobo       BigInt?       @map("service_fee_max_kobo")
+  smallOrderThresholdKobo BigInt        @default(0) @map("small_order_threshold_kobo")
+  smallOrderFeeKobo       BigInt        @default(0) @map("small_order_fee_kobo")
+  /// VAT on platform fees (delivery, service, small order). Nigeria: 750 = 7.5%.
+  feeVatBps               Int           @default(750) @map("fee_vat_bps")
+  /// [{weekdays: [1..5], from: "12:00", to: "14:00", bps: 12000}] in the city's local time.
+  surge                   Json          @default("[]")
+  updatedAt               DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  city                    City?         @relation(fields: [tenantId, cityId], references: [tenantId, id], onDelete: Cascade)
+  zone                    DeliveryZone? @relation(fields: [tenantId, zoneId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@map("pricing_rules")
+}
+
+enum CartStatus {
+  active
+  checkout
+  converted
+  abandoned
+}
+
+model Cart {
+  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String         @map("tenant_id") @db.Uuid
+  userId      String         @map("user_id") @db.Uuid
+  branchId    String         @map("branch_id") @db.Uuid
+  status      CartStatus     @default(active)
+  promotionId String?        @map("promotion_id") @db.Uuid
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user        User           @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
+  branch      MerchantBranch @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict)
+  promotion   Promotion?     @relation(fields: [tenantId, promotionId], references: [tenantId, id], onDelete: Restrict)
+  items       CartItem[]
+  quotes      PriceQuote[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, userId, status])
+  @@map("carts")
+}
+
+model CartItem {
+  id        String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String         @map("tenant_id") @db.Uuid
+  cartId    String         @map("cart_id") @db.Uuid
+  variantId String         @map("variant_id") @db.Uuid
+  quantity  Int
+  /// Products sold by weight: grams per unit (e.g. 500 g of tomatoes). Null for unit products.
+  weightG   Int?           @map("weight_g")
+  optionIds String[]       @default([]) @map("option_ids") @db.Uuid
+  note      String?        @db.VarChar(200)
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  cart      Cart           @relation(fields: [tenantId, cartId], references: [tenantId, id], onDelete: Cascade)
+  variant   ProductVariant @relation(fields: [tenantId, variantId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, cartId])
+  @@map("cart_items")
+}
+
+/// Immutable price snapshot. Orders reference one; clients never send prices.
+model PriceQuote {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  cartId         String   @map("cart_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  branchId       String   @map("branch_id") @db.Uuid
+  /// The address is copied into `breakdown`; no FK, so deleting the address keeps the quote intact.
+  addressId      String   @map("address_id") @db.Uuid
+  promotionId    String?  @map("promotion_id") @db.Uuid
+  currency       String   @db.Char(3)
+  totalKobo      BigInt   @map("total_kobo")
+  breakdown      Json
+  routeDistanceM Int      @map("route_distance_m")
+  routeDurationS Int      @map("route_duration_s")
+  routeProvider  String   @map("route_provider") @db.VarChar(20)
+  /// SHA-256 of the canonical breakdown JSON.
+  hash           Bytes
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  cart           Cart     @relation(fields: [tenantId, cartId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, cartId])
+  @@map("price_quotes")
+}
+
+enum PromoType {
+  percent
+  fixed
+  free_delivery
+}
+
+enum PromoFunding {
+  platform
+  merchant
+  split
+}
+
+model Promotion {
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId         String            @map("tenant_id") @db.Uuid
+  /// Upper-case letters and digits. Customers type it in any case.
+  code             String            @db.VarChar(32)
+  name             String            @db.VarChar(120)
+  type             PromoType
+  percentBps       Int?              @map("percent_bps")
+  amountKobo       BigInt?           @map("amount_kobo")
+  maxDiscountKobo  BigInt?           @map("max_discount_kobo")
+  minSubtotalKobo  BigInt            @default(0) @map("min_subtotal_kobo")
+  funding          PromoFunding      @default(platform)
+  /// Split funding: the merchant share in bps.
+  merchantShareBps Int?              @map("merchant_share_bps")
+  /// Limits the code to one merchant. Required when the merchant funds any of it.
+  merchantId       String?           @map("merchant_id") @db.Uuid
+  startsAt         DateTime?         @map("starts_at") @db.Timestamptz(3)
+  endsAt           DateTime?         @map("ends_at") @db.Timestamptz(3)
+  /// Total discount the tenant will give through this code. Null = unlimited.
+  budgetKobo       BigInt?           @map("budget_kobo")
+  perUserLimit     Int?              @map("per_user_limit")
+  active           Boolean           @default(true)
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  merchant         Merchant?         @relation(fields: [tenantId, merchantId], references: [tenantId, id], onDelete: Restrict)
+  carts            Cart[]
+  redemptions      PromoRedemption[]
+
+  @@unique([tenantId, code])
+  @@unique([tenantId, id])
+  @@map("promotions")
+}
+
+/// Written when an order using the code is placed (slice 3). Read now for per-customer limits and budgets.
+model PromoRedemption {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  promotionId String    @map("promotion_id") @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  orderId     String    @map("order_id") @db.Uuid
+  amountKobo  BigInt    @map("amount_kobo")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  promotion   Promotion @relation(fields: [tenantId, promotionId], references: [tenantId, id], onDelete: Restrict)
+  user        User      @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([promotionId, orderId])
+  @@index([tenantId, promotionId, userId])
+  @@map("promo_redemptions")
 }
