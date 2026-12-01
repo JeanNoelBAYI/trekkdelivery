@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { orderMachine } from '@trekk/domain';
+import { orderMachine, paymentCapturePostings, refundPostings } from '@trekk/domain';
+import { LedgerService } from '../ledger/ledger.service';
 import { CLOCK, type Clock } from '../common/clock';
 import { ProblemError, Problems } from '../common/problem';
 import { RequestContextStore } from '../common/request-context';
@@ -26,6 +27,7 @@ export class PaymentsService {
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(PAYSTACK) private readonly paystack: PaystackGateway,
     private readonly secrets: TenantSecrets,
+    private readonly ledger: LedgerService,
   ) {}
 
   /**
@@ -52,6 +54,12 @@ export class PaymentsService {
       await tx.payment.update({
         where: { id: fresh.id },
         data: { status: 'succeeded', paidAt: v.paidAt ? new Date(v.paidAt) : now, channel: v.channel, providerTxId: v.id, failureReason: null },
+      });
+      // The money is now in the tenant's Paystack balance, held for the customer until delivery or refund.
+      await this.ledger.post(tx, {
+        tenantId: order.tenantId, type: 'payment.captured', refType: 'order', refId: order.id,
+        idempotencyKey: `payment.captured:${fresh.id}`, currency: fresh.currency, at: now,
+        memo: `Paystack ${fresh.reference}`, postings: paymentCapturePostings(Number(fresh.amountKobo)),
       });
       if (order.status === 'PAYMENT_PENDING') {
         // Any other attempt still open for this order is now moot.
@@ -151,6 +159,13 @@ export class PaymentsService {
       if (!refund) return 'no_open_refund';
       const order = (await lockOrder(tx, payment.orderId))!;
       await tx.refund.update({ where: { id: refund.id }, data: processed ? { status: 'processed', processedAt: now } : { status: 'failed' } });
+      if (processed) {
+        await this.ledger.post(tx, {
+          tenantId: order.tenantId, type: 'refund.processed', refType: 'order', refId: order.id,
+          idempotencyKey: `refund.processed:${refund.id}`, currency: payment.currency, at: now,
+          memo: `Refund of ${payment.reference}`, postings: refundPostings(Number(refund.amountKobo)),
+        });
+      }
       if (processed && order.status === 'REFUND_PENDING') await transition(tx, order, 'refund_completed', 'psp', { at: now });
       return processed ? 'refund_processed' : 'refund_failed';
     });

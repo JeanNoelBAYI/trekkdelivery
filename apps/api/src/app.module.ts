@@ -34,6 +34,8 @@ import { OrdersService } from './orders/orders.service';
 import { PaymentsService } from './payments/payments.service';
 import { HttpPaystack, PAYSTACK, type PaystackGateway } from './payments/paystack';
 import { TenantSecrets } from './payments/tenant-secrets';
+import { AdminLedgerController } from './ledger/ledger.controller';
+import { LedgerService } from './ledger/ledger.service';
 
 /**
  * Infrastructure adapters are injected, not imported, so the same module runs against
@@ -71,7 +73,7 @@ export class AppModule implements NestModule {
         GeoController, AddressesController, AdminGeoController,
         DiscoveryController, MerchantPortalController, AdminMerchantsController,
         CartController, AdminPricingController, AdminPromotionsController,
-        OrdersController, MerchantOrdersController, AdminOrdersController, WebhooksController,
+        OrdersController, MerchantOrdersController, AdminOrdersController, WebhooksController, AdminLedgerController,
         ...(a.extraControllers ?? []),
       ],
       providers: [
@@ -91,6 +93,7 @@ export class AppModule implements NestModule {
         PricingService,
         CartService,
         TenantSecrets,
+        LedgerService,
         PaymentsService,
         OrdersService,
         GeoService,

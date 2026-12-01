@@ -248,6 +248,158 @@
         }
       }
     },
+    "/admin/ledger/orders/{id}": {
+      "get": {
+        "operationId": "adminOrderLedger",
+        "summary": "Ledger transactions for one order",
+        "tags": [
+          "Admin: finance"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "finance.read",
+        "x-permission-description": "Ledger, settlements, payouts and reconciliation reports",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderLedger"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/ledger/trial-balance": {
+      "get": {
+        "operationId": "adminTrialBalance",
+        "summary": "Every ledger account with debits, credits and balance",
+        "tags": [
+          "Admin: finance"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "finance.read",
+        "x-permission-description": "Ledger, settlements, payouts and reconciliation reports",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialBalance"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/merchants": {
       "get": {
         "operationId": "adminListMerchants",
@@ -9135,6 +9287,85 @@
         ],
         "additionalProperties": false
       },
+      "OrderLedger": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "postedAt": {
+                  "type": "string",
+                  "description": "ISO-8601 UTC"
+                },
+                "memo": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "entries": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "account": {
+                        "type": "string"
+                      },
+                      "ownerType": {
+                        "type": "string"
+                      },
+                      "ownerId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "direction": {
+                        "type": "string",
+                        "enum": [
+                          "dr",
+                          "cr"
+                        ]
+                      },
+                      "amount": {
+                        "$ref": "#/components/schemas/Money"
+                      }
+                    },
+                    "required": [
+                      "account",
+                      "ownerType",
+                      "ownerId",
+                      "direction",
+                      "amount"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "postedAt",
+                "memo",
+                "entries"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
       "OrderList": {
         "type": "object",
         "properties": {
@@ -10934,6 +11165,70 @@
         "required": [
           "secret",
           "otpauthUri"
+        ],
+        "additionalProperties": false
+      },
+      "TrialBalance": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "ownerType": {
+                  "type": "string"
+                },
+                "ownerId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "debit": {
+                  "$ref": "#/components/schemas/Money"
+                },
+                "credit": {
+                  "$ref": "#/components/schemas/Money"
+                },
+                "balance": {
+                  "description": "On the account's normal side",
+                  "$ref": "#/components/schemas/Money"
+                }
+              },
+              "required": [
+                "code",
+                "ownerType",
+                "ownerId",
+                "debit",
+                "credit",
+                "balance"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "totalDebit": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "totalCredit": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "balanced": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "currency",
+          "accounts",
+          "totalDebit",
+          "totalCredit",
+          "balanced"
         ],
         "additionalProperties": false
       },

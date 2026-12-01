@@ -8,6 +8,7 @@ import type { Quote } from './pricing';
 export type LedgerAccount =
   | 'psp_clearing' // money held by the tenant's PSP, not yet settled to the bank
   | 'courier_cash_held' // COD cash in the courier's hands (asset owed by courier)
+  | 'customer_prepayment' // paid online for an order not yet delivered (liability until completion or refund)
   | 'promo_expense'
   | 'delivery_subsidy_expense'
   | 'merchant_payable'
@@ -84,7 +85,9 @@ export function splitOrder(quote: Quote, commission: CommissionRule, courierEarn
     commissionBase,
     commission: commissionAmount,
     commissionVat,
-    merchantNet: commissionBase - commissionAmount - commissionVat,
+    // Can be negative: a merchant-funded discount larger than the items (e.g. free delivery on a tiny order)
+    // means the merchant owes the platform; the posting then debits merchant_payable.
+    merchantNet: quote.subtotal - quote.merchantFundedDiscount - commissionAmount - commissionVat,
     courierEarning,
     platformDeliveryMargin: quote.deliveryFee - courierEarning,
     serviceRevenue: quote.serviceFee + quote.smallOrderFee,
@@ -96,11 +99,12 @@ export function splitOrder(quote: Quote, commission: CommissionRule, courierEarn
 
 /**
  * Postings when an order is delivered (revenue is recognised at completion).
- * Card/transfer/USSD: funds sit in psp_clearing. COD: the courier holds the cash.
+ * Online payments were captured earlier (`paymentCapturePostings`), so completion releases the customer
+ * prepayment. COD: the courier holds the cash.
  */
 export function orderCompletionPostings(quote: Quote, split: OrderSplit, paymentMethod: 'online' | 'cod'): Posting[] {
   const p: Posting[] = [];
-  push(p, paymentMethod === 'cod' ? 'courier_cash_held' : 'psp_clearing', paymentMethod === 'cod' ? 'courier' : 'platform', 'dr', quote.total);
+  push(p, paymentMethod === 'cod' ? 'courier_cash_held' : 'customer_prepayment', paymentMethod === 'cod' ? 'courier' : 'customer', 'dr', quote.total);
   push(p, 'promo_expense', 'platform', 'dr', split.promoExpense);
   push(p, 'merchant_payable', 'merchant', 'cr', split.merchantNet);
   push(p, 'commission_revenue', 'platform', 'cr', split.commission);
@@ -114,3 +118,34 @@ export function orderCompletionPostings(quote: Quote, split: OrderSplit, payment
   assertBalanced(p);
   return p;
 }
+
+const positive = (amount: number) => {
+  if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error(`Amount must be a positive integer, got ${amount}`);
+};
+
+/** Online payment captured by the tenant's PSP: the money is held for the customer until the order completes. */
+export function paymentCapturePostings(amount: number): Posting[] {
+  positive(amount);
+  const p: Posting[] = [];
+  push(p, 'psp_clearing', 'platform', 'dr', amount);
+  push(p, 'customer_prepayment', 'customer', 'cr', amount);
+  assertBalanced(p);
+  return p;
+}
+
+/** Money returned to the customer through the PSP (before completion: the prepayment is released). */
+export function refundPostings(amount: number): Posting[] {
+  positive(amount);
+  const p: Posting[] = [];
+  push(p, 'customer_prepayment', 'customer', 'dr', amount);
+  push(p, 'psp_clearing', 'platform', 'cr', amount);
+  assertBalanced(p);
+  return p;
+}
+
+/** Normal balance side of each account (assets and expenses are debit-normal). */
+export const NORMAL_SIDE: Record<LedgerAccount, 'dr' | 'cr'> = {
+  psp_clearing: 'dr', courier_cash_held: 'dr', promo_expense: 'dr', delivery_subsidy_expense: 'dr',
+  customer_prepayment: 'cr', merchant_payable: 'cr', commission_revenue: 'cr', delivery_fee_revenue: 'cr',
+  service_fee_revenue: 'cr', vat_payable: 'cr', courier_payable: 'cr', courier_tips_payable: 'cr',
+};

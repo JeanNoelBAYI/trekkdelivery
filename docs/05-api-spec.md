@@ -155,6 +155,8 @@ PUT  /admin/merchants/{id}/commission
 ### Finance
 ```
 GET  /admin/finance/overview?period            [A finance]
+✅ GET  /admin/ledger/trial-balance                 [A finance] finance.read: every account, debits, credits, balance; balanced flag
+✅ GET  /admin/ledger/orders/{id}                    [A finance] transactions and entries for one order
 GET  /admin/ledger/accounts/{id}/entries
 GET  /admin/settlements · POST /admin/settlements/run {period} · POST /admin/settlements/{id}/approve
 GET  /admin/payouts · POST /admin/payouts/batches/{id}/approve

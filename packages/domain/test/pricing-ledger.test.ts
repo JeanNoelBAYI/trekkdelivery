@@ -4,6 +4,8 @@ import {
   computeDeliveryFee,
   computeQuote,
   orderCompletionPostings,
+  paymentCapturePostings,
+  refundPostings,
   PricingError,
   splitOrder,
   type DeliveryFeeRule,
@@ -83,7 +85,23 @@ describe('ledger postings', () => {
     const split = splitOrder(q, { rateBps: 2_000, fixed: 0, vatBps: 0 }, 150_000);
     expect(split).toMatchObject({ merchantNet: 800_000, commission: 200_000, platformDeliveryMargin: 0, serviceRevenue: 30_000, tips: 50_000 });
     const postings = orderCompletionPostings(q, split, 'online');
-    expect(postings.find((p) => p.account === 'psp_clearing')).toMatchObject({ direction: 'dr', amount: 1_230_000 });
+    // The card money was captured earlier into psp_clearing; completion releases the customer prepayment.
+    expect(postings.find((p) => p.account === 'customer_prepayment')).toMatchObject({ direction: 'dr', amount: 1_230_000 });
+    expect(postings.some((p) => p.account === 'psp_clearing')).toBe(false);
+    // Capture, then completion: clearing holds the total, the prepayment nets to zero.
+    const all = [...paymentCapturePostings(q.total), ...postings];
+    const net = (a: string) => all.filter((p) => p.account === a).reduce((s, p) => s + (p.direction === 'dr' ? p.amount : -p.amount), 0);
+    expect(net('customer_prepayment')).toBe(0);
+    expect(net('psp_clearing')).toBe(1_230_000);
+  });
+
+  it('capture then full refund leaves nothing behind', () => {
+    const all = [...paymentCapturePostings(738_250), ...refundPostings(738_250)];
+    for (const a of ['psp_clearing', 'customer_prepayment']) {
+      expect(all.filter((p) => p.account === a).reduce((s, p) => s + (p.direction === 'dr' ? p.amount : -p.amount), 0)).toBe(0);
+    }
+    expect(() => paymentCapturePostings(0)).toThrow(/positive/);
+    expect(() => refundPostings(-5)).toThrow(/positive/);
   });
 
   it('books a delivery subsidy as an expense, and COD as courier cash', () => {
@@ -92,6 +110,16 @@ describe('ledger postings', () => {
     const postings = orderCompletionPostings(q, split, 'cod');
     expect(postings.find((p) => p.account === 'delivery_subsidy_expense')).toMatchObject({ direction: 'dr', amount: 100_000 });
     expect(postings.find((p) => p.account === 'courier_cash_held')).toMatchObject({ direction: 'dr', amount: 1_230_000 });
+  });
+
+  it('balances when a merchant-funded discount exceeds the items (merchant ends up owing)', () => {
+    // Found by the ledger property test on Postgres: free delivery (₦1,500, merchant-funded) on a ₦500 order.
+    const q = computeQuote({ ...docExample, lines: [{ variantId: 'x', unitPrice: 50_000, quantity: 1 }], promotion: { id: 'fd', type: 'free_delivery', funding: 'merchant' } });
+    expect(q.merchantFundedDiscount).toBeGreaterThan(q.subtotal);
+    const split = splitOrder(q, { rateBps: 2_000, fixed: 0, vatBps: 750 }, 100_000);
+    expect(split.merchantNet).toBeLessThan(0);
+    const postings = orderCompletionPostings(q, split, 'online');
+    expect(postings.find((p) => p.account === 'merchant_payable')).toMatchObject({ direction: 'dr', amount: -split.merchantNet });
   });
 
   it('always balances across thousands of random orders', () => {

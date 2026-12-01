@@ -42,6 +42,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/ledger/orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ledger transactions for one order */
+        get: operations["adminOrderLedger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ledger/trial-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every ledger account with debits, credits and balance */
+        get: operations["adminTrialBalance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/merchants": {
         parameters: {
             query?: never;
@@ -1718,6 +1752,23 @@ export interface components {
             createdAt: string;
             placedAt: string | null;
         };
+        OrderLedger: {
+            data: {
+                id: string;
+                type: string;
+                /** @description ISO-8601 UTC */
+                postedAt: string;
+                memo: string | null;
+                entries: {
+                    account: string;
+                    ownerType: string;
+                    ownerId: string | null;
+                    /** @enum {string} */
+                    direction: "dr" | "cr";
+                    amount: components["schemas"]["Money"];
+                }[];
+            }[];
+        };
         OrderList: {
             data: components["schemas"]["Order"][];
         };
@@ -2168,6 +2219,21 @@ export interface components {
             /** @description Render as a QR code */
             otpauthUri: string;
         };
+        TrialBalance: {
+            currency: string;
+            accounts: {
+                code: string;
+                ownerType: string;
+                ownerId: string | null;
+                debit: components["schemas"]["Money"];
+                credit: components["schemas"]["Money"];
+                /** @description On the account's normal side */
+                balance: components["schemas"]["Money"];
+            }[];
+            totalDebit: components["schemas"]["Money"];
+            totalCredit: components["schemas"]["Money"];
+            balanced: boolean;
+        };
         UpdateAddressBody: {
             /** @description e.g. Home, Office */
             label?: string;
@@ -2402,6 +2468,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaymentSettings"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminOrderLedger: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderLedger"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminTrialBalance: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrialBalance"];
                 };
             };
             /** @description Client error. See `code` and x-error-codes. */

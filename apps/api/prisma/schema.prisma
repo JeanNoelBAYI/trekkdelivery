@@ -1033,3 +1033,61 @@ model PaymentSettings {
 
   @@map("payment_settings")
 }
+
+// ═════════════ Phase 3 slice 4: double-entry ledger ═════════════
+
+/// One account per (code, owner, currency): platform-level accounts have no owner id; merchant and courier accounts do.
+model LedgerAccount {
+  id        String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String        @map("tenant_id") @db.Uuid
+  /// psp_clearing, customer_prepayment, merchant_payable, … (see @trekk/domain LedgerAccount)
+  code      String        @db.VarChar(40)
+  ownerType String        @map("owner_type") @db.VarChar(20)
+  ownerId   String?       @map("owner_id") @db.Uuid
+  currency  String        @db.Char(3)
+  /// Side that increases the balance: dr for assets and expenses, cr for liabilities and revenue.
+  normal    String        @db.Char(2)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  entries   LedgerEntry[]
+
+  @@unique([tenantId, id])
+  @@map("ledger_accounts")
+}
+
+/// A balanced set of entries for one money event. Append-only.
+model LedgerTransaction {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Journal order: strictly increasing, so entries read back in the order they were posted.
+  seq            BigInt        @unique @default(autoincrement())
+  tenantId       String        @map("tenant_id") @db.Uuid
+  /// payment.captured, refund.processed, order.completed, …
+  type           String        @db.VarChar(40)
+  refType        String        @map("ref_type") @db.VarChar(30)
+  refId          String        @map("ref_id") @db.Uuid
+  /// The same money event can never be posted twice.
+  idempotencyKey String        @map("idempotency_key") @db.VarChar(120)
+  currency       String        @db.Char(3)
+  memo           String?       @db.VarChar(300)
+  postedAt       DateTime      @default(now()) @map("posted_at") @db.Timestamptz(3)
+  entries        LedgerEntry[]
+
+  @@unique([tenantId, idempotencyKey])
+  @@unique([tenantId, id])
+  @@index([tenantId, refType, refId])
+  @@map("ledger_transactions")
+}
+
+model LedgerEntry {
+  id            String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String            @map("tenant_id") @db.Uuid
+  transactionId String            @map("transaction_id") @db.Uuid
+  accountId     String            @map("account_id") @db.Uuid
+  direction     String            @db.Char(2)
+  amountKobo    BigInt            @map("amount_kobo")
+  transaction   LedgerTransaction @relation(fields: [tenantId, transactionId], references: [tenantId, id], onDelete: Restrict)
+  account       LedgerAccount     @relation(fields: [tenantId, accountId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, transactionId])
+  @@index([tenantId, accountId])
+  @@map("ledger_entries")
+}

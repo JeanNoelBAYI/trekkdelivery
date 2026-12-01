@@ -385,6 +385,15 @@ describe('cancellation and refunds', () => {
     expect(done).toMatchObject({ status: 'REFUNDED', refund: { status: 'processed' } });
     expect(done.history.map((h: { status: string }) => h.status)).toEqual(
       ['PAYMENT_PENDING', 'PAYMENT_CONFIRMED', 'ORDER_PLACED', 'CUSTOMER_CANCELLED', 'REFUND_PENDING', 'REFUNDED']);
+    // Ledger: captured into clearing, then returned; nothing left for this order.
+    const l = (await as('admin', http().get(`/v1/admin/ledger/orders/${o.id}`)).expect(200)).body.data;
+    expect(l.map((x: { type: string }) => x.type)).toEqual(['payment.captured', 'refund.processed']);
+    const net = (account: string) => l.flatMap((x: { entries: Array<{ account: string; direction: string; amount: { amount: number } }> }) => x.entries)
+      .filter((e: { account: string }) => e.account === account)
+      .reduce((s: number, e: { direction: string; amount: { amount: number } }) => s + (e.direction === 'dr' ? e.amount.amount : -e.amount.amount), 0);
+    expect(net('psp_clearing')).toBe(0);
+    expect(net('customer_prepayment')).toBe(0);
+    await as('ada', http().get(`/v1/admin/ledger/orders/${o.id}`)).expect(403);
   });
 
   it('money arriving after the customer cancelled an unpaid order is sent back', async () => {
