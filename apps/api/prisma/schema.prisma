@@ -818,3 +818,218 @@ model PromoRedemption {
   @@index([tenantId, promotionId, userId])
   @@map("promo_redemptions")
 }
+
+// ═════════════ Phase 3 slice 3: orders, payments, webhooks ═════════════
+// Foreign keys to users, branches, quotes and promotions are added in the hand-written migration,
+// so older models need no back-relations.
+
+enum OrderStatus {
+  PAYMENT_PENDING
+  PAYMENT_FAILED
+  PAYMENT_CONFIRMED
+  ORDER_PLACED
+  MERCHANT_ACCEPTED
+  MERCHANT_REJECTED
+  PREPARING
+  READY_FOR_PICKUP
+  ORDER_PICKED_UP
+  DELIVERED
+  DELIVERY_FAILED
+  CUSTOMER_CANCELLED
+  MERCHANT_CANCELLED
+  REFUND_PENDING
+  REFUNDED
+  DISPUTED
+}
+
+enum PaymentMethod {
+  card
+  cod
+}
+
+enum PaymentStatus {
+  pending
+  succeeded
+  failed
+  abandoned
+}
+
+enum RefundStatus {
+  pending
+  processed
+  failed
+}
+
+model Order {
+  id                         String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId                   String               @map("tenant_id") @db.Uuid
+  /// Human order number, per tenant (#100001).
+  number                     Int
+  userId                     String               @map("user_id") @db.Uuid
+  merchantId                 String               @map("merchant_id") @db.Uuid
+  branchId                   String               @map("branch_id") @db.Uuid
+  cartId                     String               @map("cart_id") @db.Uuid
+  quoteId                    String               @map("quote_id") @db.Uuid
+  status                     OrderStatus          @default(PAYMENT_PENDING)
+  /// Bumped on every transition; outbox events carry it so clients drop stale updates.
+  version                    Int                  @default(1)
+  paymentMethod              PaymentMethod        @map("payment_method")
+  currency                   String               @db.Char(3)
+  subtotalKobo               BigInt               @map("subtotal_kobo")
+  deliveryFeeKobo            BigInt               @map("delivery_fee_kobo")
+  serviceFeeKobo             BigInt               @map("service_fee_kobo")
+  smallOrderFeeKobo          BigInt               @map("small_order_fee_kobo")
+  feeVatKobo                 BigInt               @map("fee_vat_kobo")
+  tipKobo                    BigInt               @map("tip_kobo")
+  itemDiscountKobo           BigInt               @map("item_discount_kobo")
+  deliveryDiscountKobo       BigInt               @map("delivery_discount_kobo")
+  merchantFundedDiscountKobo BigInt               @map("merchant_funded_discount_kobo")
+  totalKobo                  BigInt               @map("total_kobo")
+  promotionId                String?              @map("promotion_id") @db.Uuid
+  /// Delivery address and zone as quoted.
+  address                    Json
+  instructions               String?              @db.VarChar(500)
+  prepTimeMin                Int                  @map("prep_time_min")
+  routeDistanceM             Int                  @map("route_distance_m")
+  routeDurationS             Int                  @map("route_duration_s")
+  cancelReason               String?              @map("cancel_reason") @db.VarChar(300)
+  placedAt                   DateTime?            @map("placed_at") @db.Timestamptz(3)
+  createdAt                  DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                  DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  items                      OrderItem[]
+  history                    OrderStatusHistory[]
+  payments                   Payment[]
+  refunds                    Refund[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, number])
+  @@unique([tenantId, quoteId])
+  @@index([tenantId, status, createdAt])
+  @@index([tenantId, branchId, status])
+  @@index([tenantId, userId, createdAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  orderId       String   @map("order_id") @db.Uuid
+  variantId     String   @map("variant_id") @db.Uuid
+  /// "Party Jollof Rice (Regular)" as sold.
+  name          String   @db.VarChar(220)
+  quantity      Int
+  weightG       Int?     @map("weight_g")
+  options       String[] @default([])
+  optionIds     String[] @default([]) @map("option_ids") @db.Uuid
+  note          String?  @db.VarChar(200)
+  unitPriceKobo BigInt   @map("unit_price_kobo")
+  lineTotalKobo BigInt   @map("line_total_kobo")
+  order         Order    @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, orderId])
+  @@map("order_items")
+}
+
+/// Append-only: every transition with who did it and why.
+model OrderStatusHistory {
+  id         String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String       @map("tenant_id") @db.Uuid
+  orderId    String       @map("order_id") @db.Uuid
+  fromStatus OrderStatus? @map("from_status")
+  toStatus   OrderStatus  @map("to_status")
+  event      String       @db.VarChar(40)
+  actorType  String       @map("actor_type") @db.VarChar(20)
+  actorId    String?      @map("actor_id") @db.Uuid
+  reason     String?      @db.VarChar(300)
+  version    Int
+  at         DateTime     @default(now()) @db.Timestamptz(3)
+  order      Order        @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([orderId, version])
+  @@index([tenantId, orderId])
+  @@map("order_status_history")
+}
+
+model Payment {
+  id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId         String        @map("tenant_id") @db.Uuid
+  orderId          String        @map("order_id") @db.Uuid
+  /// paystack | cod
+  provider         String        @db.VarChar(20)
+  method           PaymentMethod
+  /// Our reference, sent to the provider. Unique so a webhook maps to exactly one payment.
+  reference        String        @unique @db.VarChar(64)
+  amountKobo       BigInt        @map("amount_kobo")
+  currency         String        @db.Char(3)
+  status           PaymentStatus @default(pending)
+  authorizationUrl String?       @map("authorization_url") @db.VarChar(500)
+  accessCode       String?       @map("access_code") @db.VarChar(100)
+  channel          String?       @db.VarChar(30)
+  providerTxId     String?       @map("provider_tx_id") @db.VarChar(40)
+  failureReason    String?       @map("failure_reason") @db.VarChar(300)
+  paidAt           DateTime?     @map("paid_at") @db.Timestamptz(3)
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  order            Order         @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
+  refunds          Refund[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, orderId])
+  @@map("payments")
+}
+
+model Refund {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String       @map("tenant_id") @db.Uuid
+  orderId     String       @map("order_id") @db.Uuid
+  paymentId   String       @map("payment_id") @db.Uuid
+  amountKobo  BigInt       @map("amount_kobo")
+  status      RefundStatus @default(pending)
+  reason      String       @db.VarChar(300)
+  providerRef String?      @map("provider_ref") @db.VarChar(64)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  processedAt DateTime?    @map("processed_at") @db.Timestamptz(3)
+  order       Order        @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
+  payment     Payment      @relation(fields: [tenantId, paymentId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, orderId])
+  @@map("refunds")
+}
+
+/// Provider webhooks, de-duplicated by event key. Only signature-verified events are stored.
+model WebhookEvent {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String    @map("tenant_id") @db.Uuid
+  provider    String    @db.VarChar(20)
+  eventKey    String    @map("event_key") @db.VarChar(160)
+  type        String    @db.VarChar(60)
+  payload     Json
+  outcome     String?   @db.VarChar(60)
+  receivedAt  DateTime  @default(now()) @map("received_at") @db.Timestamptz(3)
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(3)
+
+  @@unique([tenantId, provider, eventKey])
+  @@map("webhook_events")
+}
+
+/// Per-tenant counters (order numbers). Incremented with UPDATE … RETURNING under the row lock.
+model TenantCounter {
+  tenantId String @map("tenant_id") @db.Uuid
+  name     String @db.VarChar(40)
+  value    BigInt
+
+  @@id([tenantId, name])
+  @@map("tenant_counters")
+}
+
+model PaymentSettings {
+  tenantId        String   @id @map("tenant_id") @db.Uuid
+  codEnabled      Boolean  @default(true) @map("cod_enabled")
+  /// Largest order total payable in cash. Riders carry the change and the risk.
+  codMaxOrderKobo BigInt   @default(2000000) @map("cod_max_order_kobo")
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("payment_settings")
+}

@@ -1,6 +1,6 @@
 # Trekk Delivery — Development Progress
 
-Last updated: 2026-12-01 · Current phase: **3 — Core backend: in progress** (slices 1–2 of 4 done: geo, merchants, catalogue, addresses; cart, pricing, promotions, quotes). Phase 2a complete 2026-12-01
+Last updated: 2026-12-01 · Current phase: **3 — Core backend: in progress** (slices 1–3 of 4 done: geo, merchants, catalogue; cart, pricing, promotions, quotes; orders, payments, refunds). Phase 2a complete 2026-12-01
 
 ## Completed
 | Item | Evidence |
@@ -39,12 +39,17 @@ Last updated: 2026-12-01 · Current phase: **3 — Core backend: in progress** (
 | **Cart** | One active cart per customer per branch (partial unique index; concurrent opens safe). Lines validated against the live catalogue: option groups min/max, switched-off options, weight required for per-kg products, stock counts, same merchant (DB trigger too). Identical lines merge. The cart view reprices at current prices and flags lines that changed. Abandon; 404 for other customers' carts |
 | **Promotions** | Codes (any case): percent with cap, fixed, free delivery; platform-, merchant- or split-funded (CHECKs enforce the fields); start/end, merchant-only codes, total budget and per-customer limit (counted from `promo_redemptions`), switch-off. Applying a code is rate limited (10 / 10 min). Admin behind `promotion.manage`, audited, with spend so far |
 | **Quotes** | `POST /carts/{id}/quote`: needs an orderable branch, the customer's own address inside a zone and the branch radius, the minimum order, and a pricing rule. Fees from `@trekk/domain` `computeQuote` (VAT follows the delivery fee actually charged). Unapplied codes come back with the reason. Stored immutable with a SHA-256 of the breakdown, expiring after 10 minutes; ETA = prep + travel |
+| **Orders** | `POST /orders` from a quote (Idempotency-Key required). One transaction re-checks quote expiry and integrity (hash), that the cart still matches the quote, item availability, opening, cash limits and promo limits (promotion row locked), then writes the order with a per-tenant number (#100001…), items, history, outbox event, promo redemption and payment, and closes the cart. Status only changes through the `@trekk/domain` state machine (`transition()`): history row + outbox event + version bump in the same transaction. A CHECK makes the stored total equal the sum of its parts; history is append-only; the API role cannot delete orders or payments |
+| **Payments (Paystack test mode)** | Per-tenant keys, AES-256-GCM sealed, write-only (`PUT /admin/integrations/paystack`; live keys refused until go-live). Card: transaction initialised after commit; Paystack down → order PAYMENT_FAILED, retry within 30 minutes with a new reference. Webhook `/v1/webhooks/paystack/<tenant>`: HMAC-SHA512 over the raw body, de-duplicated by event, and **confirmed through the verify API** (never the body alone); amount or currency mismatch is refused. `POST /orders/{id}/payment/verify` for the return from checkout. Payment confirmed → `ORDER_PLACED` |
+| **Cash on delivery** | Straight to the store (`PAYMENT_CONFIRMED` → `ORDER_PLACED` by the system). Tenant switch and maximum cash order (default ₦20,000) in `PUT /admin/payments/settings`, plus the branch "accepts cash" setting |
+| **Cancellation and refunds** | Customer self-cancel only before the store accepts (PRD §5.3); after that `ORDER_CANCEL_NOT_ALLOWED` (support). Merchant reject/cancel need a reason and are audited. Captured card money is refunded in full through Paystack (`REFUND_PENDING` → `refund.processed` webhook → `REFUNDED`); money arriving after cancellation is refunded automatically. Cancelling gives the promo use back |
+| **Merchant and ops order views** | `/merchant/orders` (own stores only, unpaid card orders hidden) with accept → preparing → ready / reject / cancel; `GET /admin/orders` for ops |
 | Code on GitHub | https://github.com/JeanNoelBAYI/trekkdelivery (private), branch `main` |
 
 ## In progress
 - **Phase 3, remaining slices** (exit test: cart → quote → order → Paystack test payment → webhook → ORDER_PLACED → balanced ledger):
   - [x] Slice 2: cart, routing facade, pricing rules + quote engine, promotions (done 2026-12-01)
-  - [ ] Slice 3: orders (persisted state machine, outbox events, cancellation policy) + payments module (Paystack test mode, per-tenant keys, signed webhooks, idempotent processing, COD with float cap)
+  - [x] Slice 3: orders, payments (Paystack test mode, signed webhooks, verify), COD with order cap, cancellation and refunds (done 2026-12-01). Courier cash-float cap moves to dispatch (Phase 5)
   - [ ] Slice 4: ledger persistence (double entry, balanced per transaction, property tests) + the API-level journey test
 
 ## Outstanding (Phase 2a)
@@ -67,7 +72,12 @@ Last updated: 2026-12-01 · Current phase: **3 — Core backend: in progress** (
 | Search is `ILIKE` on names | Fine at launch scale; no typo tolerance or relevance ranking | `pg_trgm` or a search index when catalogues grow |
 | Merchants are onboarded by tenant staff | No self-service sign-up, documents or bank details yet | Merchant onboarding flow (Phase 6) |
 | Branch time zone comes from its city | One time zone per city (true for Nigeria) | Revisit for multi-time-zone countries |
-| Promo budgets and per-customer limits are checked when the code is applied and at quote time | Two orders placed at the same moment could both pass | Slice 3 writes the redemption in the order transaction under a lock on the promotion and re-checks there |
+| Not tested against the real Paystack sandbox | The gateway is tested with a fake (request shape, signatures, verify, refunds); real test-mode calls need the tenant's Paystack test keys | Enter test keys in `PUT /admin/integrations/paystack`, set the webhook URL in the Paystack dashboard, run one card order (needs a public URL, e.g. a tunnel, for the webhook) |
+| Unpaid card orders stay PAYMENT_PENDING | They never reach the store, but nothing closes them yet | Worker job (`ROLE=worker`) to cancel after 30 minutes, with the outbox publisher |
+| Refunds that Paystack refused are marked failed and wait | No automatic retry | Ops retry button / worker retry with the finance screens (Phase 7) |
+| Customers without an email get a placeholder email at Paystack (`c-<id>@customers.trekk.delivery`) | Paystack receipts by email do not reach them | Use the customer email when they add one |
+| COD courier cash-float cap not enforced yet | Only the per-order cash cap exists | Dispatch (Phase 5): couriers over their float are not offered cash jobs |
+| Reading provider keys needs the API database user to be allowed to `SET ROLE trekk_platform` | Production database user setup | Grant at provisioning (Phase 8 infrastructure) |
 | Quotes have no `scheduledFor` | ASAP delivery only | Add with the order module if a tenant needs scheduled orders |
 | No grocery substitution preference on cart lines | Shoppers can't say "substitute or refund" yet | Add with the merchant order flow (Phase 6) |
 | Route cache is per process | Each API pod looks up the same route once | Move to Redis if Google costs matter |
@@ -75,7 +85,7 @@ Last updated: 2026-12-01 · Current phase: **3 — Core backend: in progress** (
 | MinIO replaced by SeaweedFS locally | MinIO stopped publishing public images. Only affects local S3 emulation; production is AWS S3 | Revisit when uploads are built (Phase 5) |
 
 ## Technical decisions
-See `docs/00-decisions.md §2` (T1–T19). Phase 2a additions:
+See `docs/00-decisions.md §2` (T1–T21). Phase 2a additions:
 - Platform fees are **VAT-exclusive**. Courier pay is a **separate rule** from the customer delivery fee. Revenue is recognised **at delivery**. Partial refunds don't change order status.
 - Handover from `PREPARING` and pickup from `COURIER_ASSIGNED` are allowed deliberately (real-world friction).
 - **T11 Prisma 7 with driver adapters** (`pg` in production, PGlite in tests). The generated client lives in `apps/api/src/generated` (gitignored, regenerated by every script).
@@ -85,6 +95,7 @@ See `docs/00-decisions.md §2` (T1–T19). Phase 2a additions:
 - **T15 Geo and catalogue query Postgres directly** (no store interface / in-memory fake): spatial behaviour can only be tested on PostGIS, which now runs in PGlite.
 - **T16 Catalogue edits never delete referenced rows:** variants and options are switched off, products soft-deleted, so carts and order history stay intact.
 - **T17 Quotes are immutable, hashed snapshots; T18 carts are lenient, quotes strict; T19 road distance with a recorded fallback** (details in the decisions log).
+- **T20 Payments are confirmed with the provider, never from a webhook body alone; T21 refunds and late payments are automatic and full** (details in the decisions log).
 
 ## Dependencies / blockers
 | Blocker | Needed for | Action |
@@ -128,3 +139,6 @@ See `docs/00-decisions.md §2` (T1–T19). Phase 2a additions:
 | 2026-12-01 | Routing (8): estimate maths, Google request shape (key in header, field mask), no route, fallback on error/HTTP 403/timeout, cache TTL and estimate not cached; env: production needs Google + key | **8/8 + 2 env passed** |
 | 2026-12-01 | Whole API suite on real Postgres 16 + PostGIS 3.4 + Redis 7 | **191/191 passed** (PGlite + PostGIS: 187 + 4 Redis skipped). Repo typecheck 8/8 |
 | 2026-12-01 | Migration on Docker Postgres; seed run twice (2 pricing rules, 3 codes, stable); live API as the demo customer: SMS sign-in, address, protein choice enforced, store closed before 08:00 refused (BRANCH_CLOSED), then quotes after opening: Mama Put 2 x jollof + WELCOME10 = ₦6,567.50, FreshMart 2 kg tomatoes = ₦3,806.25 (both checked by hand); OTP limit refused a 4th code | Pass |
+| 2026-12-01 | Orders + payments over HTTP (27): Paystack keys (permissions, live refused, encrypted, never echoed or audited), card checkout (Idempotency-Key, replay, quote reuse), unpaid orders hidden from the store, webhook signature / unknown tenant / missing keys, charge.success via verify once (duplicate acknowledged, outbox versions), amount mismatch refused, customer verify then late webhook, declined card + retry with new reference, provider down + 30-minute window, privacy, expired / foreign / stale quotes, closed store, COD (immediate, cap, switch, store setting), promo switched off after quote, redemption written and released on cancel, cash cancel, paid cancel → Paystack refund → refund.processed → REFUNDED, late payment after cancel refunded, merchant accept/prepare/ready, cancel blocked after accept, other merchant 404, reject with reason + refund + audit, ops list, sequential numbers, total CHECK, append-only history, delete denied, one pending payment | **27/27 passed** (3 repeated runs) |
+| 2026-12-01 | Whole API suite on real Postgres 16 + PostGIS 3.4 + Redis 7 | **218/218 passed** (PGlite + PostGIS: 214 + 4 Redis skipped). Repo typecheck 8/8 |
+| 2026-12-01 | Live API on Docker: card refused without keys (PAYMENTS_NOT_CONFIGURED); demo customer cash order #100001 (₦7,167.50, checked by hand) straight to ORDER_PLACED; same Idempotency-Key returned the same order; merchant owner saw and accepted it; customer cancel then refused | Pass |

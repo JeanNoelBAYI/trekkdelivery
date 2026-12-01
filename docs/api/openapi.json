@@ -165,6 +165,89 @@
         }
       }
     },
+    "/admin/integrations/paystack": {
+      "put": {
+        "operationId": "adminPutPaystackKeys",
+        "summary": "Set the Paystack keys (write-only)",
+        "description": "Stored encrypted; the secret key is never returned. Test keys only until go-live.",
+        "tags": [
+          "Admin: payments"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "integration.manage",
+        "x-permission-description": "Payment, SMS and map provider credentials",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaystackKeysInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentSettings"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/merchants": {
       "get": {
         "operationId": "adminListMerchants",
@@ -503,6 +586,277 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AdminMerchant"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/orders": {
+      "get": {
+        "operationId": "adminListOrders",
+        "summary": "Orders by status and branch",
+        "tags": [
+          "Admin: orders"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PAYMENT_PENDING",
+                "PAYMENT_FAILED",
+                "PAYMENT_CONFIRMED",
+                "ORDER_PLACED",
+                "MERCHANT_ACCEPTED",
+                "MERCHANT_REJECTED",
+                "PREPARING",
+                "READY_FOR_PICKUP",
+                "ORDER_PICKED_UP",
+                "DELIVERED",
+                "DELIVERY_FAILED",
+                "CUSTOMER_CANCELLED",
+                "MERCHANT_CANCELLED",
+                "REFUND_PENDING",
+                "REFUNDED",
+                "DISPUTED"
+              ]
+            }
+          },
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "order.read.any",
+        "x-permission-description": "Read any order in the tenant",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderList"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/payments/settings": {
+      "get": {
+        "operationId": "adminGetPaymentSettings",
+        "summary": "Cash on delivery limits and Paystack status",
+        "tags": [
+          "Admin: payments"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "integration.manage",
+        "x-permission-description": "Payment, SMS and map provider credentials",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentSettings"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "adminPutPaymentSettings",
+        "summary": "Cash on delivery on/off and the largest cash order",
+        "tags": [
+          "Admin: payments"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "integration.manage",
+        "x-permission-description": "Payment, SMS and map provider credentials",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentSettingsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentSettings"
                 }
               }
             }
@@ -4446,6 +4800,297 @@
         }
       }
     },
+    "/merchant/orders": {
+      "get": {
+        "operationId": "listMerchantOrders",
+        "summary": "Orders for my stores (paid or cash)",
+        "tags": [
+          "Merchant portal"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PAYMENT_PENDING",
+                "PAYMENT_FAILED",
+                "PAYMENT_CONFIRMED",
+                "ORDER_PLACED",
+                "MERCHANT_ACCEPTED",
+                "MERCHANT_REJECTED",
+                "PREPARING",
+                "READY_FOR_PICKUP",
+                "ORDER_PICKED_UP",
+                "DELIVERED",
+                "DELIVERY_FAILED",
+                "CUSTOMER_CANCELLED",
+                "MERCHANT_CANCELLED",
+                "REFUND_PENDING",
+                "REFUNDED",
+                "DISPUTED"
+              ]
+            }
+          },
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "order.read.merchant",
+        "x-permission-description": "Read orders for own branches",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderList"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/merchant/orders/{id}": {
+      "get": {
+        "operationId": "getMerchantOrder",
+        "summary": "One order for my store",
+        "tags": [
+          "Merchant portal"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "order.read.merchant",
+        "x-permission-description": "Read orders for own branches",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/merchant/orders/{id}/transition": {
+      "post": {
+        "operationId": "transitionMerchantOrder",
+        "summary": "Accept, reject, start preparing, mark ready, or cancel",
+        "description": "Rejecting or cancelling needs a reason and refunds the customer in full.",
+        "tags": [
+          "Merchant portal"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "order.transition.merchant",
+        "x-permission-description": "Accept, reject, prepare, mark ready",
+        "x-error-codes": [
+          "ORDER_INVALID_TRANSITION",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MerchantOrderTransition"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/merchant/products/{id}": {
       "delete": {
         "operationId": "deleteProduct",
@@ -4880,6 +5525,562 @@
         }
       }
     },
+    "/orders": {
+      "get": {
+        "operationId": "listMyOrders",
+        "summary": "My orders, newest first",
+        "tags": [
+          "Orders"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PAYMENT_PENDING",
+                "PAYMENT_FAILED",
+                "PAYMENT_CONFIRMED",
+                "ORDER_PLACED",
+                "MERCHANT_ACCEPTED",
+                "MERCHANT_REJECTED",
+                "PREPARING",
+                "READY_FOR_PICKUP",
+                "ORDER_PICKED_UP",
+                "DELIVERED",
+                "DELIVERY_FAILED",
+                "CUSTOMER_CANCELLED",
+                "MERCHANT_CANCELLED",
+                "REFUND_PENDING",
+                "REFUNDED",
+                "DISPUTED"
+              ]
+            }
+          },
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "order.read.own",
+        "x-permission-description": "Read own orders and tracking",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderList"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "placeOrder",
+        "summary": "Place an order from a quote",
+        "description": "Idempotency-Key required. Card: the answer carries the Paystack authorization URL and access code; the order is sent to the store once Paystack confirms. Cash on delivery: the order goes to the store immediately.",
+        "tags": [
+          "Orders"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Retry-safe key (8–128 chars of [A-Za-z0-9_-]). Same key + same body replays the first response.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "order.place",
+        "x-permission-description": "Check out and pay",
+        "x-error-codes": [
+          "QUOTE_EXPIRED",
+          "QUOTE_USED",
+          "QUOTE_STALE",
+          "CART_NOT_ACTIVE",
+          "CART_HAS_ISSUES",
+          "BRANCH_CLOSED",
+          "PROMO_NO_LONGER_VALID",
+          "COD_NOT_AVAILABLE",
+          "PAYMENTS_NOT_CONFIGURED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceOrderInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orders/{id}": {
+      "get": {
+        "operationId": "getMyOrder",
+        "summary": "One of my orders",
+        "tags": [
+          "Orders"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "order.read.own",
+        "x-permission-description": "Read own orders and tracking",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orders/{id}/cancel": {
+      "post": {
+        "operationId": "cancelMyOrder",
+        "summary": "Cancel before the store accepts (full refund)",
+        "tags": [
+          "Orders"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "order.cancel.own",
+        "x-permission-description": "Cancel own order within policy",
+        "x-error-codes": [
+          "ORDER_CANCEL_NOT_ALLOWED",
+          "ORDER_INVALID_TRANSITION",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelOrderInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orders/{id}/payment/retry": {
+      "post": {
+        "operationId": "retryPayment",
+        "summary": "Try paying again after a failed card payment (within 30 minutes)",
+        "tags": [
+          "Orders"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "order.place",
+        "x-permission-description": "Check out and pay",
+        "x-error-codes": [
+          "PAYMENT_WINDOW_CLOSED",
+          "ORDER_INVALID_TRANSITION",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orders/{id}/payment/verify": {
+      "post": {
+        "operationId": "verifyPayment",
+        "summary": "Check the card payment with Paystack now",
+        "description": "Call when the customer returns from the payment page. Safe to repeat; the webhook does the same.",
+        "tags": [
+          "Orders"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "order.read.own",
+        "x-permission-description": "Read own orders and tracking",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/tenant": {
       "get": {
         "operationId": "getTenantProfile",
@@ -4919,6 +6120,82 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TenantProfile"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/webhooks/paystack/{tenant}": {
+      "post": {
+        "operationId": "paystackWebhook",
+        "summary": "Paystack events (signature-checked)",
+        "description": "HMAC-SHA512 of the raw body with the tenant secret key in x-paystack-signature. Duplicates are acknowledged and ignored; payments are confirmed through the verify API, never from the body alone.",
+        "tags": [
+          "Webhooks"
+        ],
+        "parameters": [
+          {
+            "name": "tenant",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [],
+        "x-error-codes": [
+          "WEBHOOK_SIGNATURE_INVALID",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookAck"
                 }
               }
             }
@@ -5372,6 +6649,15 @@
           "status"
         ],
         "additionalProperties": false
+      },
+      "CancelOrderInput": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 300
+          }
+        }
       },
       "Cart": {
         "type": "object",
@@ -7147,6 +8433,30 @@
         ],
         "additionalProperties": false
       },
+      "MerchantOrderTransition": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "string",
+            "enum": [
+              "merchant_accept",
+              "merchant_reject",
+              "start_preparing",
+              "mark_ready",
+              "merchant_cancel"
+            ]
+          },
+          "reason": {
+            "description": "Required to reject or cancel",
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "event"
+        ]
+      },
       "Money": {
         "type": "object",
         "properties": {
@@ -7473,6 +8783,482 @@
           "options"
         ]
       },
+      "Order": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PAYMENT_PENDING",
+              "PAYMENT_FAILED",
+              "PAYMENT_CONFIRMED",
+              "ORDER_PLACED",
+              "MERCHANT_ACCEPTED",
+              "MERCHANT_REJECTED",
+              "PREPARING",
+              "READY_FOR_PICKUP",
+              "ORDER_PICKED_UP",
+              "DELIVERED",
+              "DELIVERY_FAILED",
+              "CUSTOMER_CANCELLED",
+              "MERCHANT_CANCELLED",
+              "REFUND_PENDING",
+              "REFUNDED",
+              "DISPUTED"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Increases on every change; real-time events carry it"
+          },
+          "merchant": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "brandName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "brandName"
+            ],
+            "additionalProperties": false
+          },
+          "branch": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "weightG": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "options": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unitPrice": {
+                  "$ref": "#/components/schemas/Money"
+                },
+                "lineTotal": {
+                  "$ref": "#/components/schemas/Money"
+                }
+              },
+              "required": [
+                "name",
+                "quantity",
+                "weightG",
+                "options",
+                "note",
+                "unitPrice",
+                "lineTotal"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "subtotal": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "deliveryFee": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "serviceFee": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "smallOrderFee": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "feeVat": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "tip": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "discount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "total": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "payment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderPayment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "delivery": {
+            "type": "object",
+            "properties": {
+              "address": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "formatted": {
+                    "type": "string"
+                  },
+                  "landmark": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "instructions": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "lat": {
+                    "type": "number"
+                  },
+                  "lng": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "label",
+                  "formatted",
+                  "landmark",
+                  "instructions",
+                  "lat",
+                  "lng"
+                ],
+                "additionalProperties": false
+              },
+              "distanceM": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "etaMinutes": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "address",
+              "distanceM",
+              "etaMinutes"
+            ],
+            "additionalProperties": false
+          },
+          "instructions": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cancelReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "refund": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "pending",
+                      "processed",
+                      "failed"
+                    ]
+                  },
+                  "amount": {
+                    "$ref": "#/components/schemas/Money"
+                  }
+                },
+                "required": [
+                  "status",
+                  "amount"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "PAYMENT_PENDING",
+                    "PAYMENT_FAILED",
+                    "PAYMENT_CONFIRMED",
+                    "ORDER_PLACED",
+                    "MERCHANT_ACCEPTED",
+                    "MERCHANT_REJECTED",
+                    "PREPARING",
+                    "READY_FOR_PICKUP",
+                    "ORDER_PICKED_UP",
+                    "DELIVERED",
+                    "DELIVERY_FAILED",
+                    "CUSTOMER_CANCELLED",
+                    "MERCHANT_CANCELLED",
+                    "REFUND_PENDING",
+                    "REFUNDED",
+                    "DISPUTED"
+                  ]
+                },
+                "at": {
+                  "type": "string",
+                  "description": "ISO-8601 UTC"
+                },
+                "actor": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "status",
+                "at",
+                "actor"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What the caller can do now, e.g. cancel, retry_payment, verify_payment"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "ISO-8601 UTC"
+          },
+          "placedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "ISO-8601 UTC"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "status",
+          "version",
+          "merchant",
+          "branch",
+          "items",
+          "subtotal",
+          "deliveryFee",
+          "serviceFee",
+          "smallOrderFee",
+          "feeVat",
+          "tip",
+          "discount",
+          "total",
+          "payment",
+          "delivery",
+          "instructions",
+          "cancelReason",
+          "refund",
+          "history",
+          "actions",
+          "createdAt",
+          "placedAt"
+        ],
+        "additionalProperties": false
+      },
+      "OrderList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Order"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "OrderPayment": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "card",
+              "cod"
+            ]
+          },
+          "provider": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "succeeded",
+              "failed",
+              "abandoned"
+            ]
+          },
+          "reference": {
+            "type": "string"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "authorizationUrl": {
+            "description": "Open this (web) to pay. Mobile can use accessCode with the Paystack SDK",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "accessCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "failureReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paidAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "ISO-8601 UTC"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "method",
+          "provider",
+          "status",
+          "reference",
+          "amount",
+          "authorizationUrl",
+          "accessCode",
+          "failureReason",
+          "paidAt"
+        ],
+        "additionalProperties": false
+      },
+      "OrderQuery": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "PAYMENT_PENDING",
+              "PAYMENT_FAILED",
+              "PAYMENT_CONFIRMED",
+              "ORDER_PLACED",
+              "MERCHANT_ACCEPTED",
+              "MERCHANT_REJECTED",
+              "PREPARING",
+              "READY_FOR_PICKUP",
+              "ORDER_PICKED_UP",
+              "DELIVERED",
+              "DELIVERY_FAILED",
+              "CUSTOMER_CANCELLED",
+              "MERCHANT_CANCELLED",
+              "REFUND_PENDING",
+              "REFUNDED",
+              "DISPUTED"
+            ]
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      },
       "OtpRequestBody": {
         "type": "object",
         "properties": {
@@ -7534,6 +9320,138 @@
         "required": [
           "phone",
           "code"
+        ]
+      },
+      "PaymentSettings": {
+        "type": "object",
+        "properties": {
+          "codEnabled": {
+            "type": "boolean"
+          },
+          "codMaxOrder": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "paystack": {
+            "type": "object",
+            "properties": {
+              "configured": {
+                "type": "boolean"
+              },
+              "mode": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "test",
+                      "live"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "publicKey": {
+                "description": "Safe to show; the secret key is never returned",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "updatedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "ISO-8601 UTC"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "webhookPath": {
+                "type": "string",
+                "description": "Set this (with your API host) as the webhook URL in the Paystack dashboard"
+              }
+            },
+            "required": [
+              "configured",
+              "mode",
+              "publicKey",
+              "updatedAt",
+              "webhookPath"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "codEnabled",
+          "codMaxOrder",
+          "paystack"
+        ],
+        "additionalProperties": false
+      },
+      "PaymentSettingsInput": {
+        "type": "object",
+        "properties": {
+          "codEnabled": {
+            "type": "boolean"
+          },
+          "codMaxOrder": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000000000,
+            "description": "Largest order total payable in cash"
+          }
+        },
+        "required": [
+          "codEnabled",
+          "codMaxOrder"
+        ]
+      },
+      "PaystackKeysInput": {
+        "type": "object",
+        "properties": {
+          "secretKey": {
+            "type": "string",
+            "pattern": "^sk_(test|live)_[A-Za-z0-9]{20,80}$"
+          },
+          "publicKey": {
+            "type": "string",
+            "pattern": "^pk_(test|live)_[A-Za-z0-9]{20,80}$"
+          }
+        },
+        "required": [
+          "secretKey",
+          "publicKey"
+        ]
+      },
+      "PlaceOrderInput": {
+        "type": "object",
+        "properties": {
+          "quoteId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "From POST /carts/{id}/quote, before it expires"
+          },
+          "paymentMethod": {
+            "type": "string",
+            "enum": [
+              "card",
+              "cod"
+            ],
+            "description": "card = Paystack (card, transfer, USSD); cod = cash on delivery"
+          },
+          "instructions": {
+            "description": "For the store and the rider, e.g. \"call at the gate\"",
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "quoteId",
+          "paymentMethod"
         ]
       },
       "Point": {
@@ -9417,6 +11335,22 @@
             "type": "boolean"
           }
         }
+      },
+      "WebhookAck": {
+        "type": "object",
+        "properties": {
+          "received": {
+            "type": "boolean"
+          },
+          "duplicate": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "received",
+          "duplicate"
+        ],
+        "additionalProperties": false
       },
       "Zone": {
         "type": "object",

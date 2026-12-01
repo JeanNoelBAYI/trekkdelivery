@@ -470,8 +470,16 @@ describe('promotions', () => {
     expect(await reason('SUYA')).toMatchObject({ code: 'PROMO_INVALID', detail: 'This code is for another store' });
     expect((await reason('OLD')).detail).toBe('This code has expired');
     expect((await reason('NOSUCH')).detail).toBe('No promotion has this code');
-    await t.exec(`INSERT INTO promo_redemptions (tenant_id, promotion_id, user_id, order_id, amount_kobo)
-      SELECT '${A}', id, '${ADA}', gen_random_uuid(), 10000 FROM promotions WHERE code IN ('ONCE', 'BUDGET')`);
+    // Redemptions belong to placed orders: stand one in from one of Ada's quotes.
+    await t.exec(`
+      INSERT INTO orders (id, tenant_id, number, user_id, merchant_id, branch_id, cart_id, quote_id, payment_method, currency,
+        subtotal_kobo, delivery_fee_kobo, service_fee_kobo, small_order_fee_kobo, fee_vat_kobo, tip_kobo, item_discount_kobo,
+        delivery_discount_kobo, merchant_funded_discount_kobo, total_kobo, address, prep_time_min, route_distance_m, route_duration_s)
+      SELECT '${u(900)}', tenant_id, 1, user_id, '${FOOD}', branch_id, cart_id, id, 'cod', 'NGN',
+        total_kobo, 0, 0, 0, 0, 0, 0, 0, 0, total_kobo, '{}', 0, 0, 0
+      FROM price_quotes WHERE user_id = '${ADA}' ORDER BY created_at LIMIT 1;
+      INSERT INTO promo_redemptions (tenant_id, promotion_id, user_id, order_id, amount_kobo)
+      SELECT '${A}', id, '${ADA}', '${u(900)}', 10000 FROM promotions WHERE code IN ('ONCE', 'BUDGET');`);
     expect((await reason('ONCE')).detail).toBe('You have already used this code the maximum number of times');
     expect((await reason('BUDGET')).detail).toBe('This promotion has run out');
   });

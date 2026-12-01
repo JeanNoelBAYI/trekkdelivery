@@ -22,6 +22,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/integrations/paystack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the Paystack keys (write-only)
+         * @description Stored encrypted; the secret key is never returned. Test keys only until go-live.
+         */
+        put: operations["adminPutPaystackKeys"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/merchants": {
         parameters: {
             query?: never;
@@ -74,6 +94,41 @@ export interface paths {
          * @description Approval needs a CAC number, an active branch with opening hours and a priced product. A reason is always recorded.
          */
         post: operations["adminSetMerchantStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Orders by status and branch */
+        get: operations["adminListOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/payments/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cash on delivery limits and Paystack status */
+        get: operations["adminGetPaymentSettings"];
+        /** Cash on delivery on/off and the largest cash order */
+        put: operations["adminPutPaymentSettings"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -775,6 +830,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/merchant/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Orders for my stores (paid or cash) */
+        get: operations["listMerchantOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One order for my store */
+        get: operations["getMerchantOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/orders/{id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept, reject, start preparing, mark ready, or cancel
+         * @description Rejecting or cancelling needs a reason and refunds the customer in full.
+         */
+        post: operations["transitionMerchantOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/merchant/products/{id}": {
         parameters: {
             query?: never;
@@ -847,6 +956,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My orders, newest first */
+        get: operations["listMyOrders"];
+        put?: never;
+        /**
+         * Place an order from a quote
+         * @description Idempotency-Key required. Card: the answer carries the Paystack authorization URL and access code; the order is sent to the store once Paystack confirms. Cash on delivery: the order goes to the store immediately.
+         */
+        post: operations["placeOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of my orders */
+        get: operations["getMyOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel before the store accepts (full refund) */
+        post: operations["cancelMyOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/{id}/payment/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Try paying again after a failed card payment (within 30 minutes) */
+        post: operations["retryPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/{id}/payment/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check the card payment with Paystack now
+         * @description Call when the customer returns from the payment page. Safe to repeat; the webhook does the same.
+         */
+        post: operations["verifyPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenant": {
         parameters: {
             query?: never;
@@ -858,6 +1059,26 @@ export interface paths {
         get: operations["getTenantProfile"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/webhooks/paystack/{tenant}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Paystack events (signature-checked)
+         * @description HMAC-SHA512 of the raw body with the tenant secret key in x-paystack-signature. Duplicates are acknowledged and ignored; payments are confirmed through the verify API, never from the body alone.
+         */
+        post: operations["paystackWebhook"];
         delete?: never;
         options?: never;
         head?: never;
@@ -955,6 +1176,9 @@ export interface components {
                 } | null;
                 pausedUntil: string | null;
             };
+        };
+        CancelOrderInput: {
+            reason?: string;
         };
         Cart: {
             id: string;
@@ -1344,6 +1568,12 @@ export interface components {
             serviceable: boolean;
             data: components["schemas"]["MerchantCard"][];
         };
+        MerchantOrderTransition: {
+            /** @enum {string} */
+            event: "merchant_accept" | "merchant_reject" | "start_preparing" | "mark_ready" | "merchant_cancel";
+            /** @description Required to reject or cancel */
+            reason?: string;
+        };
         Money: {
             /** @description Minor units, e.g. kobo: 150000 = ₦1,500.00 */
             amount: number;
@@ -1423,6 +1653,96 @@ export interface components {
                 active?: boolean;
             }[];
         };
+        Order: {
+            id: string;
+            number: number;
+            /** @enum {string} */
+            status: "PAYMENT_PENDING" | "PAYMENT_FAILED" | "PAYMENT_CONFIRMED" | "ORDER_PLACED" | "MERCHANT_ACCEPTED" | "MERCHANT_REJECTED" | "PREPARING" | "READY_FOR_PICKUP" | "ORDER_PICKED_UP" | "DELIVERED" | "DELIVERY_FAILED" | "CUSTOMER_CANCELLED" | "MERCHANT_CANCELLED" | "REFUND_PENDING" | "REFUNDED" | "DISPUTED";
+            /** @description Increases on every change; real-time events carry it */
+            version: number;
+            merchant: {
+                id: string;
+                brandName: string;
+            };
+            branch: {
+                id: string;
+                name: string;
+            };
+            items: {
+                name: string;
+                quantity: number;
+                weightG: number | null;
+                options: string[];
+                note: string | null;
+                unitPrice: components["schemas"]["Money"];
+                lineTotal: components["schemas"]["Money"];
+            }[];
+            subtotal: components["schemas"]["Money"];
+            deliveryFee: components["schemas"]["Money"];
+            serviceFee: components["schemas"]["Money"];
+            smallOrderFee: components["schemas"]["Money"];
+            feeVat: components["schemas"]["Money"];
+            tip: components["schemas"]["Money"];
+            discount: components["schemas"]["Money"];
+            total: components["schemas"]["Money"];
+            payment: components["schemas"]["OrderPayment"] | null;
+            delivery: {
+                address: {
+                    label: string;
+                    formatted: string;
+                    landmark: string | null;
+                    instructions: string | null;
+                    lat: number;
+                    lng: number;
+                };
+                distanceM: number;
+                etaMinutes: number;
+            };
+            instructions: string | null;
+            cancelReason: string | null;
+            refund: {
+                /** @enum {string} */
+                status: "pending" | "processed" | "failed";
+                amount: components["schemas"]["Money"];
+            } | null;
+            history: {
+                /** @enum {string} */
+                status: "PAYMENT_PENDING" | "PAYMENT_FAILED" | "PAYMENT_CONFIRMED" | "ORDER_PLACED" | "MERCHANT_ACCEPTED" | "MERCHANT_REJECTED" | "PREPARING" | "READY_FOR_PICKUP" | "ORDER_PICKED_UP" | "DELIVERED" | "DELIVERY_FAILED" | "CUSTOMER_CANCELLED" | "MERCHANT_CANCELLED" | "REFUND_PENDING" | "REFUNDED" | "DISPUTED";
+                /** @description ISO-8601 UTC */
+                at: string;
+                actor: string;
+            }[];
+            /** @description What the caller can do now, e.g. cancel, retry_payment, verify_payment */
+            actions: string[];
+            /** @description ISO-8601 UTC */
+            createdAt: string;
+            placedAt: string | null;
+        };
+        OrderList: {
+            data: components["schemas"]["Order"][];
+        };
+        OrderPayment: {
+            /** @enum {string} */
+            method: "card" | "cod";
+            provider: string;
+            /** @enum {string} */
+            status: "pending" | "succeeded" | "failed" | "abandoned";
+            reference: string;
+            amount: components["schemas"]["Money"];
+            /** @description Open this (web) to pay. Mobile can use accessCode with the Paystack SDK */
+            authorizationUrl: string | null;
+            accessCode: string | null;
+            failureReason: string | null;
+            paidAt: string | null;
+        };
+        OrderQuery: {
+            /** @enum {string} */
+            status?: "PAYMENT_PENDING" | "PAYMENT_FAILED" | "PAYMENT_CONFIRMED" | "ORDER_PLACED" | "MERCHANT_ACCEPTED" | "MERCHANT_REJECTED" | "PREPARING" | "READY_FOR_PICKUP" | "ORDER_PICKED_UP" | "DELIVERED" | "DELIVERY_FAILED" | "CUSTOMER_CANCELLED" | "MERCHANT_CANCELLED" | "REFUND_PENDING" | "REFUNDED" | "DISPUTED";
+            /** Format: uuid */
+            branchId?: string;
+            /** @default 50 */
+            limit?: number;
+        };
         OtpRequestBody: {
             /** @description Any common format, e.g. 0803 123 4567 or +2348031234567 */
             phone: string;
@@ -1444,6 +1764,42 @@ export interface components {
             code: string;
             /** @description Stable per-install id, shown in the session list */
             deviceId?: string;
+        };
+        PaymentSettings: {
+            codEnabled: boolean;
+            codMaxOrder: components["schemas"]["Money"];
+            paystack: {
+                configured: boolean;
+                mode: ("test" | "live") | null;
+                /** @description Safe to show; the secret key is never returned */
+                publicKey: string | null;
+                updatedAt: string | null;
+                /** @description Set this (with your API host) as the webhook URL in the Paystack dashboard */
+                webhookPath: string;
+            };
+        };
+        PaymentSettingsInput: {
+            codEnabled: boolean;
+            /** @description Largest order total payable in cash */
+            codMaxOrder: number;
+        };
+        PaystackKeysInput: {
+            secretKey: string;
+            publicKey: string;
+        };
+        PlaceOrderInput: {
+            /**
+             * Format: uuid
+             * @description From POST /carts/{id}/quote, before it expires
+             */
+            quoteId: string;
+            /**
+             * @description card = Paystack (card, transfer, USSD); cod = cash on delivery
+             * @enum {string}
+             */
+            paymentMethod: "card" | "cod";
+            /** @description For the store and the rider, e.g. "call at the gate" */
+            instructions?: string;
         };
         Point: {
             lat: number;
@@ -1903,6 +2259,10 @@ export interface components {
             };
             active?: boolean;
         };
+        WebhookAck: {
+            received: boolean;
+            duplicate: boolean;
+        };
         Zone: {
             id: string;
             cityId: string;
@@ -1997,6 +2357,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["City"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminPutPaystackKeys: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaystackKeysInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentSettings"];
                 };
             };
             /** @description Client error. See `code` and x-error-codes. */
@@ -2180,6 +2585,137 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminMerchant"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminListOrders: {
+        parameters: {
+            query?: {
+                status?: "PAYMENT_PENDING" | "PAYMENT_FAILED" | "PAYMENT_CONFIRMED" | "ORDER_PLACED" | "MERCHANT_ACCEPTED" | "MERCHANT_REJECTED" | "PREPARING" | "READY_FOR_PICKUP" | "ORDER_PICKED_UP" | "DELIVERED" | "DELIVERY_FAILED" | "CUSTOMER_CANCELLED" | "MERCHANT_CANCELLED" | "REFUND_PENDING" | "REFUNDED" | "DISPUTED";
+                branchId?: string;
+                limit?: number;
+            };
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderList"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminGetPaymentSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentSettings"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminPutPaymentSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentSettings"];
                 };
             };
             /** @description Client error. See `code` and x-error-codes. */
@@ -4319,6 +4855,141 @@ export interface operations {
             };
         };
     };
+    listMerchantOrders: {
+        parameters: {
+            query?: {
+                status?: "PAYMENT_PENDING" | "PAYMENT_FAILED" | "PAYMENT_CONFIRMED" | "ORDER_PLACED" | "MERCHANT_ACCEPTED" | "MERCHANT_REJECTED" | "PREPARING" | "READY_FOR_PICKUP" | "ORDER_PICKED_UP" | "DELIVERED" | "DELIVERY_FAILED" | "CUSTOMER_CANCELLED" | "MERCHANT_CANCELLED" | "REFUND_PENDING" | "REFUNDED" | "DISPUTED";
+                branchId?: string;
+                limit?: number;
+            };
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderList"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getMerchantOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    transitionMerchantOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MerchantOrderTransition"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     deleteProduct: {
         parameters: {
             query?: never;
@@ -4538,6 +5209,274 @@ export interface operations {
             };
         };
     };
+    listMyOrders: {
+        parameters: {
+            query?: {
+                status?: "PAYMENT_PENDING" | "PAYMENT_FAILED" | "PAYMENT_CONFIRMED" | "ORDER_PLACED" | "MERCHANT_ACCEPTED" | "MERCHANT_REJECTED" | "PREPARING" | "READY_FOR_PICKUP" | "ORDER_PICKED_UP" | "DELIVERED" | "DELIVERY_FAILED" | "CUSTOMER_CANCELLED" | "MERCHANT_CANCELLED" | "REFUND_PENDING" | "REFUNDED" | "DISPUTED";
+                branchId?: string;
+                limit?: number;
+            };
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderList"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    placeOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+                /** @description Retry-safe key (8–128 chars of [A-Za-z0-9_-]). Same key + same body replays the first response. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceOrderInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getMyOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    cancelMyOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelOrderInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    retryPayment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    verifyPayment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     getTenantProfile: {
         parameters: {
             query?: never;
@@ -4557,6 +5496,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TenantProfile"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    paystackWebhook: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                tenant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookAck"];
                 };
             };
             /** @description Client error. See `code` and x-error-codes. */

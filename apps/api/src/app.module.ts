@@ -29,6 +29,11 @@ import { PricingService } from './pricing/pricing.service';
 import { CartController } from './cart/cart.controller';
 import { CartService } from './cart/cart.service';
 import { EstimateRouting, ROUTING, type RoutingProvider } from './routing/routing';
+import { AdminOrdersController, MerchantOrdersController, OrdersController, WebhooksController } from './orders/orders.controller';
+import { OrdersService } from './orders/orders.service';
+import { PaymentsService } from './payments/payments.service';
+import { HttpPaystack, PAYSTACK, type PaystackGateway } from './payments/paystack';
+import { TenantSecrets } from './payments/tenant-secrets';
 
 /**
  * Infrastructure adapters are injected, not imported, so the same module runs against
@@ -48,6 +53,8 @@ export interface Adapters {
   clock?: Clock;
   /** Road distance provider. Defaults to the offline estimate (development and tests). */
   routing?: RoutingProvider;
+  /** Paystack HTTP client. Tests pass a fake. */
+  paystack?: PaystackGateway;
   /** Extra controllers (tests use this to mount probe routes). */
   extraControllers?: Array<new (...args: never[]) => unknown>;
   extraProviders?: Provider[];
@@ -64,6 +71,7 @@ export class AppModule implements NestModule {
         GeoController, AddressesController, AdminGeoController,
         DiscoveryController, MerchantPortalController, AdminMerchantsController,
         CartController, AdminPricingController, AdminPromotionsController,
+        OrdersController, MerchantOrdersController, AdminOrdersController, WebhooksController,
         ...(a.extraControllers ?? []),
       ],
       providers: [
@@ -79,8 +87,12 @@ export class AppModule implements NestModule {
         { provide: DB, useValue: a.db },
         { provide: CLOCK, useValue: a.clock ?? systemClock },
         { provide: ROUTING, useValue: a.routing ?? new EstimateRouting() },
+        { provide: PAYSTACK, useValue: a.paystack ?? new HttpPaystack() },
         PricingService,
         CartService,
+        TenantSecrets,
+        PaymentsService,
+        OrdersService,
         GeoService,
         MerchantService,
         CatalogService,

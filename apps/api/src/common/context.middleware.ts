@@ -33,7 +33,9 @@ export class ContextMiddleware implements NestMiddleware {
     };
 
     try {
-      const slug = req.header('x-tenant')?.trim().toLowerCase();
+      // Provider webhooks cannot send headers: their URL carries the tenant (/v1/webhooks/<provider>/<slug>).
+      const pathSlug = /^\/v1\/webhooks\/[a-z]+\/([^/?]+)/.exec(req.originalUrl)?.[1];
+      const slug = (req.header('x-tenant') ?? pathSlug)?.trim().toLowerCase();
       const host = (req.hostname ?? '').toLowerCase();
       if (slug) {
         if (!TENANT_SLUG.test(slug)) throw Problems.tenantUnknown();

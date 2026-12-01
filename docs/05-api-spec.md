@@ -88,27 +88,30 @@ Money is always `{amount, currency}` in minor units (kobo). Branch `status`: `{o
 ✅ POST   /carts/{id}/quote {addressId, tip}               → immutable price_quote, expires 10 min
        (CART_EMPTY, CART_HAS_ISSUES, BRANCH_CLOSED, OUT_OF_ZONE, OUT_OF_DELIVERY_RANGE, BELOW_MINIMUM_ORDER,
         PRICING_NOT_CONFIGURED, ROUTE_UNAVAILABLE). scheduledFor: later (scheduled orders not in v1 core)
-POST   /orders {cartId, quoteId, paymentMethod, instructions}  Idempotency-Key required
-       → {order, payment: {provider, authorizationUrl|accessCode|ussdCode|bankAccount}}
-POST   /orders/{id}/payment/retry
+✅ POST   /orders {quoteId, paymentMethod: card|cod, instructions}  order.place, Idempotency-Key required
+       → Order with payment {authorizationUrl, accessCode} (card) or ORDER_PLACED at once (cod)
+       (QUOTE_EXPIRED, QUOTE_USED, QUOTE_STALE, CART_HAS_ISSUES, BRANCH_CLOSED, PROMO_NO_LONGER_VALID, COD_NOT_AVAILABLE, PAYMENTS_NOT_CONFIGURED)
+✅ POST   /orders/{id}/payment/retry      within 30 minutes of ordering (PAYMENT_WINDOW_CLOSED)
+✅ POST   /orders/{id}/payment/verify     re-reads Paystack; safe to repeat
 ```
 
 ### Orders
 ```
-GET  /orders · GET /orders/{id} · GET /orders/{id}/tracking     [C] own orders only
-POST /orders/{id}/cancel {reasonCode}                           [C] policy preview first:
+✅ GET  /orders · GET /orders/{id}                               [C] own orders only, with `actions`
+GET  /orders/{id}/tracking                                      [C] Phase 5
+✅ POST /orders/{id}/cancel {reason?}                             [C] before the store accepts; full refund (ORDER_CANCEL_NOT_ALLOWED after)
 GET  /orders/{id}/cancel-preview                                [C] refund amount
 POST /orders/{id}/reviews                                       [C] after DELIVERED
 POST /orders/{id}/substitutions/{itemId}/respond                [C]
 # merchant
-GET  /merchant/branches/{bid}/orders?status=                    [M]
-POST /merchant/orders/{id}/accept {prepMinutes}                 [M]
-POST /merchant/orders/{id}/reject {reasonCode}
-POST /merchant/orders/{id}/preparing · /ready · /cancel
+✅ GET  /merchant/orders?status&branchId · GET /merchant/orders/{id}   [M] own stores; unpaid card orders hidden
+✅ POST /merchant/orders/{id}/transition {event: merchant_accept|merchant_reject|start_preparing|mark_ready|merchant_cancel, reason}
+     reject/cancel need a reason, refund in full, audited. (prepMinutes on accept: later)
 POST /merchant/orders/{id}/items/{itemId}/unavailable {action: substitute|refund, substituteVariantId?}
 POST /merchant/orders/{id}/handover {courierCode}
 # admin
-GET  /admin/orders?q&status&city&merchant&from&to               [A]
+✅ GET  /admin/orders?status&branchId&limit                      [A] order.read.any (search, city, dates: Phase 7)
+GET  /admin/orders?q&city&merchant&from&to                       [A]
 GET  /admin/orders/{id}  (+timeline, payments, delivery, audit)
 POST /admin/orders/{id}/transition {event, reasonCode, note}    [A] permissioned, audited
 POST /admin/orders/{id}/refunds {amount, reason}                [A] limit from role
@@ -174,7 +177,9 @@ POST /admin/disputes/{id}/resolve {outcome, refundAmount?}
 CRUD /admin/roles · /admin/staff (invite) · /admin/cities · /admin/zones (GeoJSON)
 ✅ GET|PUT /admin/pricing-rules · DELETE /admin/pricing-rules/{id}   config.manage (scope: tenant default, city or zone; surge windows; PRICING_DEFAULT_REQUIRED)
 CRUD /admin/tax-rules · /admin/commission-rules · /admin/settings
-PUT  /admin/integrations/{psp|sms|email|maps} (write-only secrets) · POST …/test
+✅ PUT  /admin/integrations/paystack {secretKey, publicKey}   integration.manage, write-only, test keys only until go-live
+✅ GET|PUT /admin/payments/settings {codEnabled, codMaxOrder}   integration.manage
+PUT  /admin/integrations/{sms|email|maps} (write-only secrets) · POST …/test
 GET  /admin/audit-logs?actor&entity&action · GET|PUT /admin/feature-flags
 PUT  /admin/branding · /admin/legal-pages
 ```
@@ -190,11 +195,12 @@ POST /platform/tenants/{id}/mobile-builds
 
 ### Webhooks
 ```
-POST /webhooks/paystack/{tenantSlug}      HMAC-SHA512 x-paystack-signature, raw body
+✅ POST /webhooks/paystack/{tenantSlug}   HMAC-SHA512 x-paystack-signature, raw body; charge.success, refund.processed, refund.failed
 POST /webhooks/flutterwave/{tenantSlug}   verif-hash
 POST /webhooks/termii · /webhooks/kyc/{provider}
 ```
 All webhooks: verify the signature → store in `webhook_events` (unique id) → return 200 → process asynchronously → re-fetch the authoritative state from the provider before acting.
+v1 note: Paystack events are processed inline (verify call included) before answering; a failure answers 5xx so Paystack retries, and an event already processed is acknowledged without effect. Moves to the worker with the outbox publisher.
 
 ## 3. Real-time event catalogue (Socket.IO)
 

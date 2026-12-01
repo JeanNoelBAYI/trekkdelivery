@@ -104,7 +104,7 @@ export class CartService {
 
   // ───────────── Loading and pricing ─────────────
 
-  private async ownCart(tx: Tx, p: Principal, id: string, lock = false) {
+  async ownCart(tx: Tx, p: Principal, id: string, lock = false) {
     if (lock) await tx.$queryRaw`SELECT id FROM carts WHERE id = ${id}::uuid AND user_id = ${p.userId}::uuid FOR UPDATE`;
     const cart = await tx.cart.findFirst({
       where: { id, userId: p.userId },
@@ -173,7 +173,8 @@ export class CartService {
     });
   }
 
-  private async view(tx: Tx, cart: Awaited<ReturnType<CartService['ownCart']>>) {
+  /** The cart priced at today's catalogue with per-line issues. Also used by checkout to re-check before placing. */
+  async view(tx: Tx, cart: Awaited<ReturnType<CartService['ownCart']>>) {
     const now = this.clock.now();
     const [branch] = await loadBranches(tx, Prisma.sql`b.id = ${cart.branchId}::uuid`);
     const merchant = await tx.merchant.findUniqueOrThrow({ where: { id: branch!.merchantId }, select: { id: true, brandName: true, category: true, status: true } });
