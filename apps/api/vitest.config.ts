@@ -5,5 +5,9 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   plugins: [swc.vite({ module: { type: 'es6' } })],
   // Each database test file runs its own in-process Postgres (PGlite, a large WASM heap): cap parallel workers.
-  test: { include: ['test/**/*.test.ts'], setupFiles: ['test/setup.ts'], maxWorkers: 3, minWorkers: 1 },
+  // global-setup.ts migrates once; every file starts from that snapshot.
+  test: {
+    include: ['test/**/*.test.ts'], setupFiles: ['test/setup.ts'], globalSetup: ['test/global-setup.ts'],
+    maxWorkers: 3, minWorkers: 1, hookTimeout: 120_000,
+  },
 });

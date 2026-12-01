@@ -38,6 +38,7 @@ async function main(): Promise<void> {
     rateLimiter: new RedisRateLimiter(redis),
     userStore: new PgUserStore(db),
     auditWriter: new PgAuditWriter(db),
+    db,
   });
 
   const close = async () => {

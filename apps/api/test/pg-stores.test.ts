@@ -125,6 +125,7 @@ describe('PgIdempotencyStore through the full HTTP pipeline', () => {
       rateLimiter: new MemoryRateLimiter(),
       userStore: new PgUserStore(db),
       auditWriter: new PgAuditWriter(db),
+      db,
       extraControllers: [PayProbe],
     }, { logger: false });
     await app.init();

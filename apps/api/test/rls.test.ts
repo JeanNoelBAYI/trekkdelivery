@@ -52,6 +52,21 @@ describe('migrations', () => {
 });
 
 describe('row-level security', () => {
+  it('covers every table with a tenant_id column (a new table cannot silently skip isolation)', async () => {
+    // Platform-level by design: read during tenant resolution, before any tenant is known.
+    const PLATFORM = ['tenant_domains'];
+    const r = await db.query<{ table: string; rls: boolean; forced: boolean; policies: number }>(`
+      SELECT c.relname AS table, c.relrowsecurity AS rls, c.relforcerowsecurity AS forced,
+             (SELECT count(*)::int FROM pg_policies p WHERE p.tablename = c.relname) AS policies
+      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public' AND c.relkind = 'r'
+        AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped)
+      ORDER BY 1`);
+    const unprotected = r.rows.filter((t) => !PLATFORM.includes(t.table) && !(t.rls && t.forced && t.policies > 0)).map((t) => t.table);
+    expect(unprotected).toEqual([]);
+    expect(r.rows.length).toBeGreaterThan(20);
+  });
+
   it('fails closed: no tenant set means no rows', async () => {
     const r = await asApp(null, (q) => q('SELECT id FROM users'));
     expect(r.rows).toHaveLength(0);

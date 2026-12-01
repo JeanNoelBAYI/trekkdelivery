@@ -3,6 +3,7 @@
  * Postgres adapters, including the compare-and-set semantics the services rely on.
  */
 import { z } from 'zod';
+import { Db } from '../src/db/db';
 import { MemoryRateLimiter } from '../src/common/rate-limiter';
 import { apiSchema, Contract } from '../src/openapi/contract';
 import type { TenantRef } from '../src/common/request-context';
@@ -154,6 +155,8 @@ export function memoryAdapters(extra: Partial<Adapters> = {}): Adapters & {
     // Users live in Postgres: auth flows are tested end to end in auth-http.test.ts. Any use here is a test bug.
     userStore: unavailable<UserStore>('userStore'),
     auditWriter: new MemoryAuditWriter(),
+    // Geo and catalogue run on Postgres (tests in catalog-http.test.ts). Any use here is a test bug.
+    db: new Db({ $transaction: () => { throw new Error('db is not available in memory tests'); } } as never),
     ...extra,
   } as never;
 }

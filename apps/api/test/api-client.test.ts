@@ -26,6 +26,7 @@ beforeAll(async () => {
     tenantDirectory: new PgTenantDirectory(db), idempotencyStore: new PgIdempotencyStore(db),
     sessionStore: new PgSessionStore(db), otpStore: new PgOtpStore(db), smsSender: sms,
     rateLimiter: new MemoryRateLimiter(), userStore: new PgUserStore(db), auditWriter: new PgAuditWriter(db),
+    db: db,
   }, { logger: false });
   await app.listen(0, '127.0.0.1');
   origin = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;

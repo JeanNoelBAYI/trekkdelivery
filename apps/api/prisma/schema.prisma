@@ -1,4 +1,5 @@
-// Trekk Delivery: Phase 2a schema (tenancy, identity, RBAC, audit, outbox, idempotency).
+// Trekk Delivery schema. Phase 2a: tenancy, identity, RBAC, audit, outbox, idempotency.
+// Phase 3: geography (PostGIS), merchants, catalogue.
 // Row-Level Security, roles, partial indexes and the audit hash chain live in the raw-SQL
 // migration that follows the generated one (Prisma cannot express them). docs/03-data-model.md.
 
@@ -12,7 +13,7 @@ generator client {
 // Connection URL lives in prisma.config.ts (Prisma 7). Runtime uses a driver adapter (pg; PGlite in tests).
 datasource db {
   provider   = "postgresql"
-  extensions = [pgcrypto, citext]
+  extensions = [pgcrypto, citext, postgis]
 }
 
 // ───────────── Tenancy (platform level: no RLS, read by tenant resolution) ─────────────
@@ -42,9 +43,11 @@ model Tenant {
   createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  domains TenantDomain[]
-  secrets TenantSecret[]
-  users   User[]
+  domains   TenantDomain[]
+  secrets   TenantSecret[]
+  users     User[]
+  cities    City[]
+  merchants Merchant[]
 
   @@map("tenants")
 }
@@ -142,6 +145,7 @@ model User {
   sessions        Session[]
   devices         Device[]
   roleAssignments RoleAssignment[] @relation("assignee")
+  addresses       Address[]
 
   /// A person can be a customer of two tenants: separate rows, unique per tenant.
   @@unique([tenantId, phoneE164])
@@ -348,4 +352,296 @@ model IdempotencyKey {
 
   @@index([expiresAt])
   @@map("idempotency_keys")
+}
+
+// ───────────── Geography (Phase 3) ─────────────
+// Geometry columns are PostGIS `geography` (WGS 84, metres). Prisma cannot read or write them, so the
+// geo and catalogue modules use SQL for those columns. GIST indexes live in the raw-SQL migration.
+
+model City {
+  id          String                                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String                                @map("tenant_id") @db.Uuid
+  name        String                                @db.VarChar(80)
+  countryCode String                                @default("NG") @map("country_code") @db.Char(2)
+  /// IANA time zone. Opening hours of branches in this city are local to it.
+  timezone    String                                @default("Africa/Lagos") @db.VarChar(40)
+  center      Unsupported("geography(Point, 4326)")
+  active      Boolean                               @default(true)
+  createdAt   DateTime                              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime                              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant      Tenant                                @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  zones       DeliveryZone[]
+  branches    MerchantBranch[]
+
+  @@unique([tenantId, name])
+  @@unique([tenantId, id])
+  @@map("cities")
+}
+
+/// Where the tenant delivers. A customer point is serviceable when an active zone covers it.
+model DeliveryZone {
+  id           String                                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId     String                                       @map("tenant_id") @db.Uuid
+  cityId       String                                       @map("city_id") @db.Uuid
+  name         String                                       @db.VarChar(80)
+  area         Unsupported("geography(MultiPolygon, 4326)")
+  active       Boolean                                      @default(true)
+  /// e.g. {"bulkyAllowed": false}. Interpreted by dispatch (Phase 5).
+  vehicleRules Json                                         @default("{}") @map("vehicle_rules")
+  createdAt    DateTime                                     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime                                     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  city         City                                         @relation(fields: [tenantId, cityId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, cityId, name])
+  @@unique([tenantId, id])
+  @@map("delivery_zones")
+}
+
+/// Customer delivery addresses. A map pin is mandatory: Lagos street addresses alone are unreliable.
+model Address {
+  id           String                                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId     String                                @map("tenant_id") @db.Uuid
+  userId       String                                @map("user_id") @db.Uuid
+  label        String                                @db.VarChar(40)
+  location     Unsupported("geography(Point, 4326)")
+  formatted    String                                @db.VarChar(300)
+  landmark     String?                               @db.VarChar(200)
+  instructions String?                               @db.VarChar(500)
+  /// Place id from the map provider, when the address came from autocomplete.
+  placeId      String?                               @map("place_id") @db.VarChar(300)
+  isDefault    Boolean                               @default(false) @map("is_default")
+  createdAt    DateTime                              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime                              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user         User                                  @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, userId])
+  @@map("addresses")
+}
+
+// ───────────── Merchants (Phase 3) ─────────────
+
+enum MerchantCategory {
+  food
+  grocery
+  pharmacy
+  retail
+}
+
+enum MerchantStatus {
+  draft
+  pending
+  approved
+  suspended
+}
+
+model Merchant {
+  id           String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId     String            @map("tenant_id") @db.Uuid
+  brandName    String            @map("brand_name") @db.VarChar(120)
+  legalName    String?           @map("legal_name") @db.VarChar(200)
+  category     MerchantCategory
+  status       MerchantStatus    @default(draft)
+  description  String?           @db.VarChar(1000)
+  logoUrl      String?           @map("logo_url") @db.VarChar(500)
+  /// Corporate Affairs Commission registration (RC/BN number) and tax id, checked at approval.
+  cacNumber    String?           @map("cac_number") @db.VarChar(20)
+  tin          String?           @db.VarChar(20)
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant       Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  branches     MerchantBranch[]
+  categories   ProductCategory[]
+  products     Product[]
+  optionGroups OptionGroup[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, status])
+  @@map("merchants")
+}
+
+model MerchantBranch {
+  id              String                                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String                                @map("tenant_id") @db.Uuid
+  merchantId      String                                @map("merchant_id") @db.Uuid
+  cityId          String                                @map("city_id") @db.Uuid
+  name            String                                @db.VarChar(120)
+  location        Unsupported("geography(Point, 4326)")
+  address         String                                @db.VarChar(300)
+  phoneE164       String?                               @map("phone_e164") @db.VarChar(16)
+  /// Straight-line reach from the branch. Customers must also be inside an active zone.
+  deliveryRadiusM Int                                   @default(5000) @map("delivery_radius_m")
+  minOrderKobo    BigInt                                @default(0) @map("min_order_kobo")
+  prepTimeMin     Int                                   @default(15) @map("prep_time_min")
+  /// Store switch set by the merchant. Off overrides opening hours.
+  isOpen          Boolean                               @default(true) @map("is_open")
+  /// Busy pause: not orderable until this time.
+  pausedUntil     DateTime?                             @map("paused_until") @db.Timestamptz(3)
+  acceptsCod      Boolean                               @default(true) @map("accepts_cod")
+  active          Boolean                               @default(true)
+  createdAt       DateTime                              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime                              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  merchant        Merchant                              @relation(fields: [tenantId, merchantId], references: [tenantId, id], onDelete: Restrict)
+  city            City                                  @relation(fields: [tenantId, cityId], references: [tenantId, id], onDelete: Restrict)
+  hours           OpeningHours[]
+  inventory       Inventory[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, merchantId])
+  @@map("merchant_branches")
+}
+
+/// Weekly hours in the city time zone. `closes` before `opens` means the slot runs past midnight. No slot on a weekday = closed.
+model OpeningHours {
+  id       String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId String         @map("tenant_id") @db.Uuid
+  branchId String         @map("branch_id") @db.Uuid
+  /// 0 = Sunday … 6 = Saturday
+  weekday  Int            @db.SmallInt
+  /// Local time as HH:MM
+  opens    String         @db.Char(5)
+  closes   String         @db.Char(5)
+  branch   MerchantBranch @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, branchId])
+  @@map("opening_hours")
+}
+
+// ───────────── Catalogue (Phase 3) ─────────────
+
+enum SizeClass {
+  small
+  medium
+  large
+  bulky
+}
+
+enum SoldBy {
+  unit
+  weight
+}
+
+model ProductCategory {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  merchantId String    @map("merchant_id") @db.Uuid
+  name       String    @db.VarChar(80)
+  sort       Int       @default(0)
+  active     Boolean   @default(true)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  merchant   Merchant  @relation(fields: [tenantId, merchantId], references: [tenantId, id], onDelete: Cascade)
+  products   Product[]
+
+  @@unique([tenantId, merchantId, name])
+  @@unique([tenantId, id])
+  @@map("product_categories")
+}
+
+model Product {
+  id            String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String               @map("tenant_id") @db.Uuid
+  merchantId    String               @map("merchant_id") @db.Uuid
+  categoryId    String?              @map("category_id") @db.Uuid
+  name          String               @db.VarChar(120)
+  description   String?              @db.VarChar(1000)
+  images        String[]             @default([])
+  /// e.g. vegetarian, halal, contains-nuts
+  dietaryTags   String[]             @default([]) @map("dietary_tags")
+  /// The customer confirms their age and the courier checks ID at handover (alcohol, some OTC items).
+  ageRestricted Boolean              @default(false) @map("age_restricted")
+  /// Prescription medicine. Must stay false: OTC pharmacy only at launch (docs/00-decisions.md, Q4).
+  rxRequired    Boolean              @default(false) @map("rx_required")
+  sizeClass     SizeClass            @default(small) @map("size_class")
+  soldBy        SoldBy               @default(unit) @map("sold_by")
+  sort          Int                  @default(0)
+  active        Boolean              @default(true)
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt     DateTime?            @map("deleted_at") @db.Timestamptz(3)
+  merchant      Merchant             @relation(fields: [tenantId, merchantId], references: [tenantId, id], onDelete: Cascade)
+  category      ProductCategory?     @relation(fields: [tenantId, categoryId], references: [tenantId, id], onDelete: Restrict)
+  variants      ProductVariant[]
+  optionGroups  ProductOptionGroup[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, merchantId])
+  @@map("products")
+}
+
+/// What is actually bought and priced; every product has at least one. Price per unit, or per kg when sold by weight.
+model ProductVariant {
+  id        String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String      @map("tenant_id") @db.Uuid
+  productId String      @map("product_id") @db.Uuid
+  name      String      @db.VarChar(80)
+  priceKobo BigInt      @map("price_kobo")
+  sku       String?     @db.VarChar(64)
+  barcode   String?     @db.VarChar(32)
+  sort      Int         @default(0)
+  active    Boolean     @default(true)
+  product   Product     @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Cascade)
+  inventory Inventory[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, productId])
+  @@map("product_variants")
+}
+
+/// A reusable choice ("Choose your protein", min 1 max 1), shared by products of one merchant.
+model OptionGroup {
+  id         String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String               @map("tenant_id") @db.Uuid
+  merchantId String               @map("merchant_id") @db.Uuid
+  name       String               @db.VarChar(80)
+  minSelect  Int                  @default(0) @map("min_select")
+  maxSelect  Int                  @default(1) @map("max_select")
+  createdAt  DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  merchant   Merchant             @relation(fields: [tenantId, merchantId], references: [tenantId, id], onDelete: Cascade)
+  options    ProductOption[]
+  products   ProductOptionGroup[]
+
+  @@unique([tenantId, id])
+  @@map("option_groups")
+}
+
+model ProductOption {
+  id             String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String      @map("tenant_id") @db.Uuid
+  groupId        String      @map("group_id") @db.Uuid
+  name           String      @db.VarChar(80)
+  priceDeltaKobo BigInt      @default(0) @map("price_delta_kobo")
+  sort           Int         @default(0)
+  active         Boolean     @default(true)
+  group          OptionGroup @relation(fields: [tenantId, groupId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, groupId])
+  @@map("product_options")
+}
+
+model ProductOptionGroup {
+  tenantId  String      @map("tenant_id") @db.Uuid
+  productId String      @map("product_id") @db.Uuid
+  groupId   String      @map("group_id") @db.Uuid
+  sort      Int         @default(0)
+  product   Product     @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Cascade)
+  group     OptionGroup @relation(fields: [tenantId, groupId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([productId, groupId])
+  @@map("product_option_groups")
+}
+
+/// Per-branch availability. No row = available and untracked. qty NULL = untracked; a number = units in stock.
+model Inventory {
+  tenantId  String         @map("tenant_id") @db.Uuid
+  branchId  String         @map("branch_id") @db.Uuid
+  variantId String         @map("variant_id") @db.Uuid
+  available Boolean        @default(true)
+  qty       Int?
+  updatedAt DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  branch    MerchantBranch @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Cascade)
+  variant   ProductVariant @relation(fields: [tenantId, variantId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([branchId, variantId])
+  @@map("inventory")
 }

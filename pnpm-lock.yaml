@@ -72,6 +72,9 @@ importers:
       '@electric-sql/pglite':
         specifier: ^0.6.1
         version: 0.6.1
+      '@electric-sql/pglite-postgis':
+        specifier: 0.3.1
+        version: 0.3.1(@electric-sql/pglite@0.6.1)
       '@nestjs/testing':
         specifier: ^11
         version: 11.2.12(@nestjs/common@11.2.12(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.12)(@nestjs/platform-express@11.2.12)
@@ -702,6 +705,11 @@ packages:
 
   '@borewit/text-codec@0.2.3':
     resolution: {integrity: sha512-49CycTz1aAZmvFcwkeFyhud1HUmRIB5Tabf7ALV+VA4Iu85MTfz2cUwzPagMFAdVBvrWdkCxG67I30tUwwpKsw==}
+
+  '@electric-sql/pglite-postgis@0.3.1':
+    resolution: {integrity: sha512-i8MuvJzss9/WzeRx76ztjNr8rrvmPCdkzgq0EBTXDQeuw2XkS1rdizIWul7JurGymdMgWfB7+oGQYZ688ouobQ==}
+    peerDependencies:
+      '@electric-sql/pglite': 0.6.1
 
   '@electric-sql/pglite-socket@0.1.3':
     resolution: {integrity: sha512-LAciWM0M1dCL8hlsxu2venbVZcdxema0BtDfpWYVqr+Y468UADw0pFWidhKw1M8sfJ8rdLT71tjMmnirf/IZRQ==}
@@ -5530,6 +5538,10 @@ snapshots:
       '@babel/helper-validator-identifier': 7.29.7
 
   '@borewit/text-codec@0.2.3': {}
+
+  '@electric-sql/pglite-postgis@0.3.1(@electric-sql/pglite@0.6.1)':
+    dependencies:
+      '@electric-sql/pglite': 0.6.1
 
   '@electric-sql/pglite-socket@0.1.3(@electric-sql/pglite@0.4.3)':
     dependencies:

@@ -4,6 +4,117 @@
  */
 
 export interface paths {
+    "/admin/cities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cities the tenant operates in */
+        get: operations["adminListCities"];
+        put?: never;
+        /** Add a city */
+        post: operations["adminCreateCity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/merchants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Merchants by status and category */
+        get: operations["adminListMerchants"];
+        put?: never;
+        /**
+         * Onboard a merchant (draft) and its owner
+         * @description The owner signs in with an SMS code to the given phone. An existing account keeps its other roles.
+         */
+        post: operations["adminCreateMerchant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/merchants/{id}/branches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a branch (pin must be inside a zone of the city) */
+        post: operations["adminCreateBranch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/merchants/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve, suspend or send back a merchant
+         * @description Approval needs a CAC number, an active branch with opening hours and a priced product. A reason is always recorded.
+         */
+        post: operations["adminSetMerchantStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Delivery zones */
+        get: operations["adminListZones"];
+        put?: never;
+        /** Draw a delivery zone */
+        post: operations["adminCreateZone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/zones/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Rename, reshape, switch a zone on or off */
+        patch: operations["adminUpdateZone"];
+        trace?: never;
+    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -169,6 +280,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/branches/{id}/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The menu of one branch, with availability */
+        get: operations["getBranchCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/geo/serviceability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Do we deliver to this point?
+         * @description Answers with the delivery zone covering the point. Used before sign-in to show "coming soon" outside zones.
+         */
+        get: operations["checkServiceability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -204,6 +352,45 @@ export interface paths {
         patch: operations["updateMe"];
         trace?: never;
     };
+    "/me/addresses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My saved delivery addresses */
+        get: operations["listAddresses"];
+        put?: never;
+        /**
+         * Save a delivery address
+         * @description The first address becomes the default. Addresses outside every zone can be saved (serviceable = false).
+         */
+        post: operations["createAddress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/addresses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a saved address */
+        delete: operations["deleteAddress"];
+        options?: never;
+        head?: never;
+        /** Edit a saved address */
+        patch: operations["updateAddress"];
+        trace?: never;
+    };
     "/me/password": {
         parameters: {
             query?: never;
@@ -218,6 +405,231 @@ export interface paths {
          * @description Signs out every other device. The current password is required when one exists.
          */
         post: operations["changePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/branches/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Open/close, pause, prep time, radius, minimum order, cash on delivery */
+        patch: operations["updateMyBranch"];
+        trace?: never;
+    };
+    "/merchant/branches/{id}/hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace weekly opening hours */
+        put: operations["setMyBranchHours"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/branches/{id}/inventory/{variantId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mark an item in or out of stock at a branch */
+        put: operations["setInventory"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Rename, reorder or hide a menu section */
+        patch: operations["updateCategory"];
+        trace?: never;
+    };
+    "/merchant/merchants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stores I work for, with branches and hours */
+        get: operations["listMyMerchants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/merchants/{id}/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Full catalogue including hidden items */
+        get: operations["getManagedCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/merchants/{id}/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a menu section */
+        post: operations["createCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/merchants/{id}/option-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a choice such as "Choose your protein" */
+        post: operations["createOptionGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/merchants/{id}/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a product with its variants and choices */
+        post: operations["createProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/option-groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Edit a choice and its options */
+        put: operations["updateOptionGroup"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/products/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a product (kept for order history) */
+        delete: operations["deleteProduct"];
+        options?: never;
+        head?: never;
+        /** Edit a product, its prices and choices */
+        patch: operations["updateProduct"];
+        trace?: never;
+    };
+    "/merchants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stores that deliver to a point
+         * @description Approved stores with a branch whose delivery radius reaches the point inside an active zone. One card per store (nearest branch). Stores you can order from right now come first.
+         */
+        get: operations["listMerchants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchants/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A store and its branches */
+        get: operations["getMerchant"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -262,11 +674,270 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Address: {
+            id: string;
+            label: string;
+            formatted: string;
+            landmark: string | null;
+            instructions: string | null;
+            placeId: string | null;
+            location: components["schemas"]["Point"];
+            isDefault: boolean;
+            /** @description Inside an active delivery zone right now */
+            serviceable: boolean;
+            zone: {
+                id: string;
+                name: string;
+            } | null;
+        };
+        AddressList: {
+            data: components["schemas"]["Address"][];
+        };
+        AdminMerchant: {
+            id: string;
+            brandName: string;
+            legalName: string | null;
+            /** @enum {string} */
+            category: "food" | "grocery" | "pharmacy" | "retail";
+            /** @enum {string} */
+            status: "draft" | "pending" | "approved" | "suspended";
+            description: string | null;
+            logoUrl: string | null;
+            cacNumber: string | null;
+            tin: string | null;
+            branchCount: number;
+            /** @description ISO-8601 UTC */
+            createdAt: string;
+        };
+        AdminMerchantList: {
+            data: components["schemas"]["AdminMerchant"][];
+        };
+        AdminMerchantQuery: {
+            /** @enum {string} */
+            status?: "draft" | "pending" | "approved" | "suspended";
+            /** @enum {string} */
+            category?: "food" | "grocery" | "pharmacy" | "retail";
+        };
+        BranchCatalog: {
+            merchant: {
+                id: string;
+                brandName: string;
+                /** @enum {string} */
+                category: "food" | "grocery" | "pharmacy" | "retail";
+                logoUrl: string | null;
+            };
+            branch: components["schemas"]["BranchSummary"];
+            categories: {
+                /** @description Null: products without a category */
+                id: string | null;
+                name: string;
+                products: components["schemas"]["CatalogProduct"][];
+            }[];
+        };
+        BranchSummary: {
+            id: string;
+            name: string;
+            address: string;
+            location: components["schemas"]["Point"];
+            timezone: string;
+            prepTimeMin: number;
+            minOrder: components["schemas"]["Money"];
+            acceptsCod: boolean;
+            deliveryRadiusM: number;
+            /** @description From the requested point, when one was given */
+            distanceM: number | null;
+            status: {
+                /** @description Open now: switched on, not paused, inside opening hours */
+                orderable: boolean;
+                /** @description Local HH:MM */
+                closesAt: string | null;
+                /** @description Next opening when closed */
+                opensAt: {
+                    weekday: number;
+                    time: string;
+                } | null;
+                pausedUntil: string | null;
+            };
+        };
+        CatalogProduct: {
+            id: string;
+            name: string;
+            description: string | null;
+            images: string[];
+            dietaryTags: string[];
+            ageRestricted: boolean;
+            /** @enum {string} */
+            sizeClass: "small" | "medium" | "large" | "bulky";
+            /**
+             * @description weight: price is per kg
+             * @enum {string}
+             */
+            soldBy: "unit" | "weight";
+            available: boolean;
+            variants: {
+                id: string;
+                name: string;
+                price: components["schemas"]["Money"];
+                available: boolean;
+            }[];
+            optionGroups: {
+                id: string;
+                name: string;
+                minSelect: number;
+                maxSelect: number;
+                options: {
+                    id: string;
+                    name: string;
+                    priceDelta: components["schemas"]["Money"];
+                }[];
+            }[];
+        };
         ChangePasswordBody: {
             /** @description Required when the account already has a password */
             currentPassword?: string;
             /** @description At least 10 characters; not common, not containing your name, email or phone */
             newPassword: string;
+        };
+        City: {
+            id: string;
+            name: string;
+            countryCode: string;
+            timezone: string;
+            center: components["schemas"]["Point"];
+            active: boolean;
+        };
+        CityList: {
+            data: components["schemas"]["City"][];
+        };
+        CreateAddressBody: {
+            /** @description e.g. Home, Office */
+            label: string;
+            formatted: string;
+            /** @description "Opposite the Total filling station" */
+            landmark?: string | null;
+            /** @description Gate code, floor, who to ask for */
+            instructions?: string | null;
+            placeId?: string | null;
+            /** @description Map pin. Required: the courier navigates to it */
+            location: components["schemas"]["PointInput"];
+            /** @default false */
+            isDefault?: boolean;
+        };
+        CreateBranchBody: {
+            /** Format: uuid */
+            cityId: string;
+            name: string;
+            location: components["schemas"]["PointInput"];
+            address: string;
+            phone?: string | null;
+            /** @default 5000 */
+            deliveryRadiusM?: number;
+            /**
+             * @description Minor units in the tenant currency (kobo for NGN)
+             * @default 0
+             */
+            minOrder?: number;
+            /** @default 15 */
+            prepTimeMin?: number;
+            /** @default true */
+            acceptsCod?: boolean;
+            /** @default [] */
+            hours?: {
+                /** @description 0 = Sunday */
+                weekday: number;
+                opens: string;
+                /** @description Before `opens` = runs past midnight */
+                closes: string;
+            }[];
+        };
+        CreateCategoryBody: {
+            name: string;
+            /** @default 0 */
+            sort?: number;
+        };
+        CreateCityBody: {
+            name: string;
+            /** @default NG */
+            countryCode?: string;
+            /** @default Africa/Lagos */
+            timezone?: string;
+            center: components["schemas"]["PointInput"];
+        };
+        CreateMerchantBody: {
+            brandName: string;
+            legalName?: string | null;
+            /** @enum {string} */
+            category: "food" | "grocery" | "pharmacy" | "retail";
+            description?: string | null;
+            logoUrl?: string | null;
+            cacNumber?: string | null;
+            tin?: string | null;
+            owner: {
+                /** @description Signs in with an SMS code; becomes merchant owner */
+                phone: string;
+                displayName?: string;
+            };
+        };
+        CreateProductBody: {
+            categoryId?: string | null;
+            name: string;
+            description?: string | null;
+            images?: string[];
+            dietaryTags?: string[];
+            ageRestricted?: boolean;
+            /** @enum {string} */
+            sizeClass?: "small" | "medium" | "large" | "bulky";
+            /**
+             * @description weight is for grocery stores only
+             * @enum {string}
+             */
+            soldBy?: "unit" | "weight";
+            sort?: number;
+            active?: boolean;
+            /** @description Replaces the attached option groups, in order */
+            optionGroupIds?: string[];
+            variants: {
+                name: string;
+                /** @description Minor units in the tenant currency (kobo for NGN) */
+                price: number;
+                sku?: string | null;
+                barcode?: string | null;
+                /** @default true */
+                active?: boolean;
+            }[];
+        };
+        CreateZoneBody: {
+            /** Format: uuid */
+            cityId: string;
+            name: string;
+            /** @description GeoJSON Polygon or MultiPolygon, positions as [lng, lat] */
+            area: {
+                /** @constant */
+                type: "Polygon";
+                coordinates: [
+                    number,
+                    number
+                ][][];
+            } | {
+                /** @constant */
+                type: "MultiPolygon";
+                coordinates: [
+                    number,
+                    number
+                ][][][];
+            };
+            /** @default true */
+            active?: boolean;
+        };
+        DiscoveryQuery: {
+            lat: number;
+            lng: number;
+            /** @enum {string} */
+            category?: "food" | "grocery" | "pharmacy" | "retail";
+            /** @description Matches store names and product names */
+            q?: string;
+            /** @default 50 */
+            limit?: number;
         };
         Health: {
             /** @constant */
@@ -274,6 +945,12 @@ export interface components {
             /** @enum {string} */
             role: "api" | "realtime" | "worker";
             version: string;
+        };
+        Inventory: {
+            branchId: string;
+            variantId: string;
+            available: boolean;
+            qty: number | null;
         };
         LoginBody: {
             /** @description Email or phone */
@@ -284,8 +961,181 @@ export interface components {
             /** @description Stable per-install id, shown in the session list */
             deviceId?: string;
         };
+        ManagedCatalog: {
+            categories: components["schemas"]["ManagedCategory"][];
+            products: components["schemas"]["ManagedProduct"][];
+            optionGroups: components["schemas"]["ManagedOptionGroup"][];
+        };
+        ManagedCategory: {
+            id: string;
+            name: string;
+            sort: number;
+            active: boolean;
+        };
+        ManagedOptionGroup: {
+            id: string;
+            name: string;
+            minSelect: number;
+            maxSelect: number;
+            options: {
+                id: string;
+                name: string;
+                priceDelta: components["schemas"]["Money"];
+                active: boolean;
+            }[];
+        };
+        ManagedProduct: {
+            id: string;
+            categoryId: string | null;
+            name: string;
+            description: string | null;
+            images: string[];
+            dietaryTags: string[];
+            ageRestricted: boolean;
+            /** @enum {string} */
+            sizeClass: "small" | "medium" | "large" | "bulky";
+            /** @enum {string} */
+            soldBy: "unit" | "weight";
+            sort: number;
+            active: boolean;
+            variants: {
+                id: string;
+                name: string;
+                price: components["schemas"]["Money"];
+                sku: string | null;
+                barcode: string | null;
+                active: boolean;
+            }[];
+            optionGroupIds: string[];
+        };
+        MerchantCard: {
+            id: string;
+            brandName: string;
+            /** @enum {string} */
+            category: "food" | "grocery" | "pharmacy" | "retail";
+            description: string | null;
+            logoUrl: string | null;
+            /** @description Nearest branch that delivers to the point */
+            branch: components["schemas"]["BranchSummary"];
+        };
+        MerchantDetail: {
+            id: string;
+            brandName: string;
+            /** @enum {string} */
+            category: "food" | "grocery" | "pharmacy" | "retail";
+            description: string | null;
+            logoUrl: string | null;
+            branches: {
+                id: string;
+                name: string;
+                address: string;
+                location: components["schemas"]["Point"];
+                timezone: string;
+                prepTimeMin: number;
+                minOrder: components["schemas"]["Money"];
+                acceptsCod: boolean;
+                deliveryRadiusM: number;
+                /** @description From the requested point, when one was given */
+                distanceM: number | null;
+                status: {
+                    /** @description Open now: switched on, not paused, inside opening hours */
+                    orderable: boolean;
+                    /** @description Local HH:MM */
+                    closesAt: string | null;
+                    /** @description Next opening when closed */
+                    opensAt: {
+                        weekday: number;
+                        time: string;
+                    } | null;
+                    pausedUntil: string | null;
+                };
+                /** @description Null when no point was given */
+                deliversToPoint: boolean | null;
+            }[];
+        };
+        MerchantDetailQuery: {
+            lat?: number;
+            lng?: number;
+        };
+        MerchantList: {
+            /** @description False when no delivery zone covers the point: data is then empty */
+            serviceable: boolean;
+            data: components["schemas"]["MerchantCard"][];
+        };
+        Money: {
+            /** @description Minor units, e.g. kobo: 150000 = ₦1,500.00 */
+            amount: number;
+            currency: string;
+        };
+        MyBranch: {
+            id: string;
+            name: string;
+            address: string;
+            location: components["schemas"]["Point"];
+            timezone: string;
+            prepTimeMin: number;
+            minOrder: components["schemas"]["Money"];
+            acceptsCod: boolean;
+            deliveryRadiusM: number;
+            /** @description From the requested point, when one was given */
+            distanceM: number | null;
+            status: {
+                /** @description Open now: switched on, not paused, inside opening hours */
+                orderable: boolean;
+                /** @description Local HH:MM */
+                closesAt: string | null;
+                /** @description Next opening when closed */
+                opensAt: {
+                    weekday: number;
+                    time: string;
+                } | null;
+                pausedUntil: string | null;
+            };
+            isOpen: boolean;
+            active: boolean;
+            phone: string | null;
+            hours: {
+                /** @description 0 = Sunday */
+                weekday: number;
+                opens: string;
+                /** @description Before `opens` = runs past midnight */
+                closes: string;
+            }[];
+        };
+        MyMerchant: {
+            id: string;
+            brandName: string;
+            /** @enum {string} */
+            category: "food" | "grocery" | "pharmacy" | "retail";
+            /** @enum {string} */
+            status: "draft" | "pending" | "approved" | "suspended";
+            branches: components["schemas"]["MyBranch"][];
+        };
+        MyMerchantList: {
+            data: components["schemas"]["MyMerchant"][];
+        };
         OpenApiDocument: {
             [key: string]: unknown;
+        };
+        OptionGroupBody: {
+            name: string;
+            /** @default 0 */
+            minSelect?: number;
+            /** @default 1 */
+            maxSelect?: number;
+            /** @description The full list. Options left out are switched off */
+            options: {
+                /** Format: uuid */
+                id?: string;
+                name: string;
+                /**
+                 * @description Minor units in the tenant currency (kobo for NGN)
+                 * @default 0
+                 */
+                priceDelta?: number;
+                /** @default true */
+                active?: boolean;
+            }[];
         };
         OtpRequestBody: {
             /** @description Any common format, e.g. 0803 123 4567 or +2348031234567 */
@@ -308,6 +1158,14 @@ export interface components {
             code: string;
             /** @description Stable per-install id, shown in the session list */
             deviceId?: string;
+        };
+        Point: {
+            lat: number;
+            lng: number;
+        };
+        PointInput: {
+            lat: number;
+            lng: number;
         };
         Problem: {
             /** @description Documentation URL for this error type */
@@ -340,6 +1198,21 @@ export interface components {
         RefreshBody: {
             refreshToken: string;
         };
+        Serviceability: {
+            serviceable: boolean;
+            zone: {
+                id: string;
+                name: string;
+            } | null;
+            city: {
+                id: string;
+                name: string;
+            } | null;
+        };
+        ServiceabilityQuery: {
+            lat: number;
+            lng: number;
+        };
         SessionList: {
             data: {
                 id: string;
@@ -352,6 +1225,29 @@ export interface components {
                 expiresAt: string;
                 current: boolean;
             }[];
+        };
+        SetHoursBody: {
+            /** @description Replaces the whole week. Empty = always closed */
+            slots: {
+                /** @description 0 = Sunday */
+                weekday: number;
+                opens: string;
+                /** @description Before `opens` = runs past midnight */
+                closes: string;
+            }[];
+        };
+        SetInventoryBody: {
+            available: boolean;
+            /**
+             * @description Null = not counted
+             * @default null
+             */
+            qty?: number | null;
+        };
+        SetMerchantStatusBody: {
+            /** @enum {string} */
+            status: "pending" | "approved" | "suspended";
+            reason: string;
         };
         TenantProfile: {
             slug: string;
@@ -392,10 +1288,117 @@ export interface components {
             /** @description Render as a QR code */
             otpauthUri: string;
         };
+        UpdateAddressBody: {
+            /** @description e.g. Home, Office */
+            label?: string;
+            formatted?: string;
+            /** @description "Opposite the Total filling station" */
+            landmark?: string | null;
+            /** @description Gate code, floor, who to ask for */
+            instructions?: string | null;
+            placeId?: string | null;
+            location?: components["schemas"]["PointInput"];
+            /**
+             * @description Make this the default (unset by choosing another default)
+             * @constant
+             */
+            isDefault?: true;
+        };
+        UpdateBranchBody: {
+            /** @description Store switch */
+            isOpen?: boolean;
+            /** @description Busy pause; null resumes */
+            pausedUntil?: string | null;
+            prepTimeMin?: number;
+            deliveryRadiusM?: number;
+            /** @description Minor units in the tenant currency (kobo for NGN) */
+            minOrder?: number;
+            acceptsCod?: boolean;
+        };
+        UpdateCategoryBody: {
+            name?: string;
+            sort?: number;
+            active?: boolean;
+        };
         UpdateMeBody: {
             displayName?: string | null;
             /** @enum {string} */
             locale?: "en-NG" | "en" | "fr" | "yo" | "ha" | "ig" | "pcm";
+        };
+        UpdateProductBody: {
+            categoryId?: string | null;
+            name?: string;
+            description?: string | null;
+            images?: string[];
+            dietaryTags?: string[];
+            ageRestricted?: boolean;
+            /** @enum {string} */
+            sizeClass?: "small" | "medium" | "large" | "bulky";
+            /**
+             * @description weight is for grocery stores only
+             * @enum {string}
+             */
+            soldBy?: "unit" | "weight";
+            sort?: number;
+            active?: boolean;
+            /** @description Replaces the attached option groups, in order */
+            optionGroupIds?: string[];
+            /** @description The full list. Variants left out are switched off (kept for order history), not deleted */
+            variants?: {
+                /**
+                 * Format: uuid
+                 * @description Existing variant to update. Omit to add one
+                 */
+                id?: string;
+                name: string;
+                /** @description Minor units in the tenant currency (kobo for NGN) */
+                price: number;
+                sku?: string | null;
+                barcode?: string | null;
+                /** @default true */
+                active?: boolean;
+            }[];
+        };
+        UpdateZoneBody: {
+            name?: string;
+            /** @description GeoJSON Polygon or MultiPolygon, positions as [lng, lat] */
+            area?: {
+                /** @constant */
+                type: "Polygon";
+                coordinates: [
+                    number,
+                    number
+                ][][];
+            } | {
+                /** @constant */
+                type: "MultiPolygon";
+                coordinates: [
+                    number,
+                    number
+                ][][][];
+            };
+            active?: boolean;
+        };
+        Zone: {
+            id: string;
+            cityId: string;
+            name: string;
+            active: boolean;
+            area: {
+                /** @constant */
+                type: "MultiPolygon";
+                coordinates: number[][][][];
+            };
+            areaKm2: number;
+            /** @description ISO-8601 UTC */
+            updatedAt: string;
+        };
+        ZoneList: {
+            data: components["schemas"]["Zone"][];
+        };
+        ZoneListQuery: {
+            /** Format: uuid */
+            cityId?: string;
         };
     };
     responses: never;
@@ -406,6 +1409,410 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    adminListCities: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CityList"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminCreateCity: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCityBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["City"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminListMerchants: {
+        parameters: {
+            query?: {
+                status?: "draft" | "pending" | "approved" | "suspended";
+                category?: "food" | "grocery" | "pharmacy" | "retail";
+            };
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminMerchantList"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminCreateMerchant: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMerchantBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminMerchant"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminCreateBranch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBranchBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyBranch"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminSetMerchantStatus: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMerchantStatusBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminMerchant"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminListZones: {
+        parameters: {
+            query?: {
+                cityId?: string;
+            };
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneList"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminCreateZone: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateZoneBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Zone"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminUpdateZone: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateZoneBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Zone"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     login: {
         parameters: {
             query?: never;
@@ -793,6 +2200,93 @@ export interface operations {
             };
         };
     };
+    getBranchCatalog: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchCatalog"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    checkServiceability: {
+        parameters: {
+            query: {
+                lat: number;
+                lng: number;
+            };
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Serviceability"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     health: {
         parameters: {
             query?: never;
@@ -917,6 +2411,180 @@ export interface operations {
             };
         };
     };
+    listAddresses: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddressList"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createAddress: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAddressBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Address"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteAddress: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateAddress: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAddressBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Address"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     changePassword: {
         parameters: {
             query?: never;
@@ -939,6 +2607,648 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateMyBranch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateBranchBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyBranch"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    setMyBranchHours: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetHoursBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyBranch"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    setInventory: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+                variantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetInventoryBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Inventory"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateCategory: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCategoryBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedCategory"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listMyMerchants: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyMerchantList"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getManagedCatalog: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedCatalog"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createCategory: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCategoryBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedCategory"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createOptionGroup: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OptionGroupBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedOptionGroup"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createProduct: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProductBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedProduct"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateOptionGroup: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OptionGroupBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedOptionGroup"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteProduct: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateProduct: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProductBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedProduct"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listMerchants: {
+        parameters: {
+            query: {
+                lat: number;
+                lng: number;
+                category?: "food" | "grocery" | "pharmacy" | "retail";
+                q?: string;
+                limit?: number;
+            };
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerchantList"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getMerchant: {
+        parameters: {
+            query?: {
+                lat?: number;
+                lng?: number;
+            };
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerchantDetail"];
+                };
             };
             /** @description Client error. See `code` and x-error-codes. */
             "4XX": {

@@ -1,6 +1,6 @@
 # Trekk Delivery — Development Progress
 
-Last updated: 2026-12-01 · Current phase: **2a — Foundations: complete** (exit criteria met 2026-12-01). Next: **Phase 3 — core backend** (merchants, catalogue, geo, cart)
+Last updated: 2026-12-01 · Current phase: **3 — Core backend: in progress** (slice 1 of 4 done: geo, merchants, catalogue, addresses). Phase 2a complete 2026-12-01
 
 ## Completed
 | Item | Evidence |
@@ -26,12 +26,21 @@ Last updated: 2026-12-01 · Current phase: **2a — Foundations: complete** (exi
 | **Native components** (`@trekk/ui-native`) | Same set for React Native on the same tokens, OS light/dark, 48/56 pt touch targets, screen-reader roles and live regions |
 | **Web app** (`apps/web`, Next.js 16) | Tenant-branded (theme inlined server-side), sign-in by SMS code, account page (profile, devices, sign out). Refresh token in an httpOnly SameSite=Strict cookie held by the web server; browser keeps only the 10-minute access token; CSRF checks on session routes; security headers |
 | **Customer mobile app** (`apps/customer-mobile`, Expo SDK 58) | Per-tenant build manifest, tokens in the OS keychain, sign-in and account screens. Android bundle builds; screens tested in a browser through the web export |
-| **Demo seed** | `pnpm seed:demo`: "Trekk Delivery Demo — Lagos" with one user per built-in role; idempotent; refuses production |
+| **Demo seed** | `pnpm seed:demo`: "Trekk Delivery Demo — Lagos" with one user per built-in role, Lagos with 3 zones (Lekki Phase 1, VI, Ikoyi; approximate shapes) and 4 approved stores (food, grocery, pharmacy, retail) with menus, hours and an option group; idempotent; refuses production |
 | **RBAC seed** | Permissions + 9 built-in roles seeded by migration generated from code (`scripts/gen-rbac-seed.mts`); a test fails on drift |
+| **Geo** (Phase 3) | PostGIS `geography` columns with GIST indexes. Cities (IANA time zone), delivery zones (GeoJSON Polygon/MultiPolygon, validity checked with `ST_IsValid` and a CHECK), serviceability (smallest active zone covering a point). Admin endpoints behind `config.manage`, audited |
+| **Customer addresses** | `/me/addresses` CRUD with a mandatory map pin, landmark and instructions, live `serviceable` + zone on every read, exactly one default (partial unique index), 20-address cap under a row lock, 404 for other people's addresses |
+| **Merchants** | Admin onboarding (draft merchant + owner by phone, scoped `merchant_owner` grant), branches (pin must be inside a zone of the city, radius, minimum order, prep time, COD, phone), weekly hours incl. past-midnight slots in the city time zone, approval checklist (CAC number, active branch with hours, priced product) → `MERCHANT_NOT_READY` with the missing items, status transitions with a mandatory reason, all audited. Merchant portal: store switch, busy pause, settings, hours |
+| **Catalogue** | Sections, products (images, dietary tags, age-restricted, size class for dispatch, sold by unit or by kg for grocery), variants (≥ 1, priced in kobo), reusable option groups with min/max, per-branch stock (available + optional count). Edits never delete what orders reference: left-out variants/options are switched off; products are soft-deleted. Price changes audited. **OTC pharmacy only** enforced by a CHECK. Same-merchant triggers stop cross-merchant links in the database |
+| **Discovery** (public, tenant-scoped) | `/merchants?lat&lng`: approved stores whose branch radius reaches the point inside an active zone, one card per store (nearest branch), orderable-now first, category filter, store/product name search with literal wildcards. `/merchants/{id}` with "delivers to this point" per branch. `/branches/{id}/catalog`: menu by section with Money prices, options and availability. Open/closed from `@trekk/domain` `openState` (tested incl. midnight and Saturday→Sunday) |
+| **Test infrastructure** | PostGIS inside PGlite (`@electric-sql/pglite-postgis`). Migrations run once per change into a cached snapshot (`test/global-setup.ts`); each test file starts from it in ~2 s. Generic RLS check: every table with `tenant_id` must have forced RLS and a policy |
 | Code on GitHub | https://github.com/JeanNoelBAYI/trekkdelivery (private), branch `main` |
 
 ## In progress
-- Nothing mid-flight. Next: Phase 3 (merchants, catalogue, geo/PostGIS zones and addresses, cart)
+- **Phase 3, remaining slices** (exit test: cart → quote → order → Paystack test payment → webhook → ORDER_PLACED → balanced ledger):
+  - [ ] Slice 2: cart (one active cart per customer per branch, option validation, stock checks) + routing facade (fake + Google adapter) + pricing/quote engine (immutable 10-minute quotes) + promotions
+  - [ ] Slice 3: orders (persisted state machine, outbox events, cancellation policy) + payments module (Paystack test mode, per-tenant keys, signed webhooks, idempotent processing, COD with float cap)
+  - [ ] Slice 4: ledger persistence (double entry, balanced per transaction, property tests) + the API-level journey test
 
 ## Outstanding (Phase 2a)
 - [ ] Readiness probe (Postgres + Redis) and graceful drain
@@ -49,17 +58,22 @@ Last updated: 2026-12-01 · Current phase: **2a — Foundations: complete** (exi
 | A staff member who loses their phone cannot reset TOTP themselves | Locked out of staff powers | Admin TOTP reset (outstanding) |
 | Mobile app not yet run on a physical device or emulator | Native-only behaviour (keychain, keyboard, safe areas, SMS autofill) is untested; logic and screens are tested via the web export | Device test pass when an Android emulator or phone is available (Phase 4) |
 | Web tenant comes from `TENANT_SLUG` per deployment | One web deployment per tenant for now | Resolve by host via `tenant_domains` when tenant domains go live (Phase 7) |
-| Demo merchant roles point at a placeholder merchant id | Merchant scope works but there is no merchant row yet | Real merchants in Phase 3 |
+| Discovery returns up to 100 stores with no cursor | Enough for one zone's launch merchants; orderable-first sorting is computed in the API | Cursor pagination + ranking when a zone passes ~100 stores (Phase 4) |
+| Search is `ILIKE` on names | Fine at launch scale; no typo tolerance or relevance ranking | `pg_trgm` or a search index when catalogues grow |
+| Merchants are onboarded by tenant staff | No self-service sign-up, documents or bank details yet | Merchant onboarding flow (Phase 6) |
+| Branch time zone comes from its city | One time zone per city (true for Nigeria) | Revisit for multi-time-zone countries |
 | MinIO replaced by SeaweedFS locally | MinIO stopped publishing public images. Only affects local S3 emulation; production is AWS S3 | Revisit when uploads are built (Phase 5) |
 
 ## Technical decisions
-See `docs/00-decisions.md §2` (T1–T14). Phase 2a additions:
+See `docs/00-decisions.md §2` (T1–T16). Phase 2a additions:
 - Platform fees are **VAT-exclusive**. Courier pay is a **separate rule** from the customer delivery fee. Revenue is recognised **at delivery**. Partial refunds don't change order status.
 - Handover from `PREPARING` and pickup from `COURIER_ASSIGNED` are allowed deliberately (real-world friction).
 - **T11 Prisma 7 with driver adapters** (`pg` in production, PGlite in tests). The generated client lives in `apps/api/src/generated` (gitignored, regenerated by every script).
 - **T12 Database tests without Docker:** PGlite runs the real migrations in-process, so RLS and stores are tested in every CI run with no services.
 - **T13 Defence in depth for tenancy:** RLS + `SET LOCAL ROLE trekk_app` per transaction + JWT `tid` must match the request tenant + composite FKs.
 - **T14 Errors:** stable `code`s; ownership failures answer 404, not 403.
+- **T15 Geo and catalogue query Postgres directly** (no store interface / in-memory fake): spatial behaviour can only be tested on PostGIS, which now runs in PGlite.
+- **T16 Catalogue edits never delete referenced rows:** variants and options are switched off, products soft-deleted, so carts and order history stay intact.
 
 ## Dependencies / blockers
 | Blocker | Needed for | Action |
@@ -94,3 +108,7 @@ See `docs/00-decisions.md §2` (T1–T14). Phase 2a additions:
 | 2026-12-01 | Whole API suite on real Postgres 16 + Redis 7 (incl. tenant profile) | **113/113 passed** |
 | 2026-12-01 | `pnpm dev`: API, web and Metro all serving | Up in 8 s |
 | 2026-11-30 | Live API on Docker: OTP request → code in dev log → verify → `PATCH /me` → sessions → refresh; audit rows hash-chained | Pass |
+| 2026-12-01 | `@trekk/domain` opening hours: time zone, overnight and Saturday→Sunday slots, split shifts, touching slots, 24/7, validation | **7/7 passed** (domain total 55/55) |
+| 2026-12-01 | Geo + merchants + catalogue + addresses over HTTP (37): zones (invalid shapes, duplicates, permissions, audit), serviceability incl. other tenant, onboarding + approval checklist, branch outside zone, overlapping hours, menu building, weight pricing rule, discovery (radius, zone, category, search, wildcards, closed hours, pause), menu availability and stock, variant switch-off, soft delete, suspension hides store, cross-merchant 404s and DB triggers, OTC-only, addresses (default, partial edit, ownership, cap) | **37/37 passed** |
+| 2026-12-01 | Whole API suite on real Postgres 16 + PostGIS 3.4 + Redis 7 | **151/151 passed** (PGlite + PostGIS: 147 + 4 Redis skipped) |
+| 2026-12-01 | Migration on Docker Postgres; `pnpm seed:demo` run twice (row counts unchanged); live API: serviceability, discovery of the 4 stores with distances and next opening, grocery menu with per-kg pricing | Pass |

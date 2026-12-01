@@ -29,6 +29,8 @@ Status: Phase 1 (Discovery & Architecture). Last updated 2026-11-30.
 | T12 | **PGlite for database tests** | Real Postgres compiled to WASM, in process. RLS, constraints and stores are tested on every CI run without Docker or service containers. A separate CI job still applies migrations to `postgis/postgis:16-3.4`. |
 | T13 | **Tenancy defence in depth** | RLS policies fail closed (no tenant set, no rows); every tenant transaction runs `SET LOCAL ROLE trekk_app` so a superuser connection still cannot bypass RLS; the JWT `tid` must equal the resolved tenant; composite FKs stop child rows pointing at another tenant's user. |
 | T14 | **Ownership failures return 404** | A customer asking for another customer's order gets NOT_FOUND, not FORBIDDEN, so ids cannot be probed. Error `code`s are a stable API contract. |
+| T15 | **Geo and catalogue query Postgres directly** | They use SQL/PostGIS through `Db.inTenant` instead of a store interface with an in-memory fake: spatial behaviour (covers, distance, validity) is only meaningful on PostGIS, which runs inside PGlite in tests (`@electric-sql/pglite-postgis`). Identity keeps its store interfaces. |
+| T16 | **Catalogue edits never delete referenced rows** | Variants and options left out of an edit are switched off; products are soft-deleted. Carts, quotes and order history keep resolving. Prescription items are blocked by a CHECK (OTC only, Q4). |
 
 ### 3.1 Why the order lifecycle in the brief was adjusted
 

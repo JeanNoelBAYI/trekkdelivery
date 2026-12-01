@@ -1,5 +1,6 @@
 /**
- * Demo data: the "Trekk Delivery Demo — Lagos" tenant with one user per built-in role.
+ * Demo data: the "Trekk Delivery Demo — Lagos" tenant with one user per built-in role, a Lagos city with
+ * three delivery zones, and four approved stores (food, grocery, pharmacy, retail) with menus.
  * Development and staging demos only; refuses to run in production. Safe to run repeatedly.
  *
  *   pnpm --filter @trekk/api seed:demo
@@ -17,7 +18,7 @@ if (process.env.NODE_ENV === 'production') {
 }
 
 const TENANT_ID = '0d3e0000-0000-4000-8000-00000000d3e0';
-const MERCHANT_ID = '0d3e0000-0000-4000-8000-0000000000a1'; // scope for merchant roles until merchants exist (Phase 3)
+const MERCHANT_ID = '0d3e0000-0000-4000-8000-0000000000a1'; // Mama Put Kitchen: scope of the demo merchant owner and staff
 const PASSWORD = process.env.DEMO_PASSWORD ?? 'lagos-demo-2026!';
 
 interface DemoUser { id: string; role: string; name: string; phone?: string; email?: string; scope?: string }
@@ -71,6 +72,7 @@ async function main() {
         [tenantId, u.id, u.role, u.scope ?? null],
       );
     }
+    await seedGeoAndStores(db, tenantId);
     await db.query('COMMIT');
   } catch (e) {
     await db.query('ROLLBACK');
@@ -85,6 +87,155 @@ async function main() {
     'sign in with': u.phone ? `${u.phone} + SMS code (printed in the API log)` : `${u.email} + password`,
   })));
   console.log(`Staff password: ${PASSWORD} (override with DEMO_PASSWORD). Staff get their staff powers after setting up an authenticator app.\n`);
+  console.log('Zones: Lekki Phase 1, Victoria Island, Ikoyi (approximate demo shapes). Stores: one per category, all approved.');
+  console.log(`Try: GET /v1/merchants?lat=${DEMO_POINT.lat}&lng=${DEMO_POINT.lng} with header X-Tenant: demo-lagos\n`);
+}
+
+// ───────────── Geography and stores (Phase 3) ─────────────
+// Shapes and pins are rough approximations of Lagos neighbourhoods for demos, not survey data.
+
+const id = (n: number) => `0d3e0000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
+const CITY_ID = id(0x100);
+const DEMO_POINT = { lat: 6.4400, lng: 3.4750 }; // Lekki Phase 1
+
+const box = (w: number, s: number, e: number, n: number) =>
+  JSON.stringify({ type: 'Polygon', coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] });
+
+const ZONES = [
+  { id: id(0x101), name: 'Lekki Phase 1', area: box(3.455, 6.420, 3.500, 6.458) },
+  { id: id(0x102), name: 'Victoria Island', area: box(3.400, 6.415, 3.455, 6.440) },
+  { id: id(0x103), name: 'Ikoyi', area: box(3.420, 6.440, 3.455, 6.468) },
+];
+
+const every = (opens: string, closes: string, days = [0, 1, 2, 3, 4, 5, 6]) => days.map((weekday) => ({ weekday, opens, closes }));
+
+interface SeedProduct {
+  name: string; category: string; variants: Array<[string, number]>; soldBy?: 'unit' | 'weight';
+  sizeClass?: 'small' | 'medium' | 'large' | 'bulky'; ageRestricted?: boolean; tags?: string[]; options?: boolean;
+}
+interface SeedStore {
+  id: string; brandName: string; category: 'food' | 'grocery' | 'pharmacy' | 'retail'; description: string;
+  branch: { id: string; name: string; lat: number; lng: number; address: string; radius: number; minOrder: number; prep: number };
+  hours: Array<{ weekday: number; opens: string; closes: string }>;
+  products: SeedProduct[];
+}
+
+// Prices in kobo (₦1 = 100 kobo).
+const STORES: SeedStore[] = [
+  {
+    id: MERCHANT_ID, brandName: 'Mama Put Kitchen', category: 'food', description: 'Home-style Nigerian food, cooked fresh.',
+    branch: { id: id(0x201), name: 'Admiralty Way', lat: 6.4445, lng: 3.4700, address: 'Admiralty Way, Lekki Phase 1', radius: 4000, minOrder: 150000, prep: 20 },
+    hours: every('08:00', '22:00'),
+    products: [
+      { name: 'Party Jollof Rice', category: 'Rice dishes', variants: [['Regular', 250000], ['Large', 350000]], tags: ['spicy'], options: true },
+      { name: 'Fried Rice', category: 'Rice dishes', variants: [['Regular', 250000]], options: true },
+      { name: 'Egusi Soup with Pounded Yam', category: 'Soups and swallow', variants: [['Plate', 320000]], options: true },
+      { name: 'Zobo (50cl)', category: 'Drinks', variants: [['Bottle', 80000]], tags: ['vegan'] },
+    ],
+  },
+  {
+    id: id(0xa2), brandName: 'FreshMart Lekki', category: 'grocery', description: 'Fresh produce and household staples.',
+    branch: { id: id(0x202), name: 'Fola Osibo', lat: 6.4380, lng: 3.4820, address: 'Fola Osibo Road, Lekki Phase 1', radius: 6000, minOrder: 300000, prep: 15 },
+    hours: every('07:00', '21:00'),
+    products: [
+      { name: 'Fresh Tomatoes', category: 'Fresh produce', variants: [['per kg', 150000]], soldBy: 'weight' },
+      { name: 'Long Grain Rice', category: 'Pantry', variants: [['5 kg bag', 950000], ['10 kg bag', 1850000]], sizeClass: 'medium' },
+      { name: 'Instant Noodles (carton of 40)', category: 'Pantry', variants: [['Carton', 1100000]], sizeClass: 'large' },
+      { name: 'Evaporated Milk (tin)', category: 'Dairy', variants: [['Single', 65000], ['Pack of 12', 750000]] },
+    ],
+  },
+  {
+    id: id(0xa3), brandName: 'CarePoint Pharmacy', category: 'pharmacy', description: 'Over-the-counter medicines and personal care.',
+    branch: { id: id(0x203), name: 'Victoria Island', lat: 6.4300, lng: 3.4220, address: 'Adeola Odeku Street, Victoria Island', radius: 7000, minOrder: 0, prep: 10 },
+    hours: every('08:00', '23:00'),
+    products: [
+      { name: 'Paracetamol 500 mg', category: 'Pain relief', variants: [['Pack of 12', 50000]] },
+      { name: 'Oral Rehydration Salts', category: 'Stomach and hydration', variants: [['Sachet', 30000], ['Box of 10', 270000]] },
+      { name: 'Vitamin C 1000 mg', category: 'Vitamins', variants: [['Tube of 20', 250000]] },
+      { name: 'Cough Syrup (adult, 100 ml)', category: 'Cold and flu', variants: [['Bottle', 180000]], ageRestricted: true },
+    ],
+  },
+  {
+    id: id(0xa4), brandName: 'Gadget Corner', category: 'retail', description: 'Phone accessories and small electronics.',
+    branch: { id: id(0x204), name: 'Awolowo Road', lat: 6.4520, lng: 3.4380, address: 'Awolowo Road, Ikoyi', radius: 8000, minOrder: 0, prep: 10 },
+    hours: every('10:00', '19:00', [1, 2, 3, 4, 5, 6]),
+    products: [
+      { name: 'USB-C Fast Charger', category: 'Charging', variants: [['20 W', 850000], ['45 W', 1500000]] },
+      { name: 'Power Bank 20,000 mAh', category: 'Charging', variants: [['Black', 2200000]], sizeClass: 'medium' },
+      { name: 'Rechargeable Standing Fan', category: 'Home', variants: [['16 inch', 6500000]], sizeClass: 'bulky' },
+    ],
+  },
+];
+
+async function seedGeoAndStores(db: pg.Client, tenantId: string) {
+  await db.query(
+    `INSERT INTO cities (id, tenant_id, name, center) VALUES ($1, $2, 'Lagos', ST_SetSRID(ST_MakePoint(3.3792, 6.5244), 4326)::geography)
+     ON CONFLICT (id) DO NOTHING`, [CITY_ID, tenantId]);
+  for (const z of ZONES) {
+    await db.query(
+      `INSERT INTO delivery_zones (id, tenant_id, city_id, name, area) VALUES ($1, $2, $3, $4, ST_Multi(ST_GeomFromGeoJSON($5))::geography)
+       ON CONFLICT (id) DO UPDATE SET area = EXCLUDED.area, active = true`, [z.id, tenantId, CITY_ID, z.name, z.area]);
+  }
+
+  let seq = 0x1000;
+  for (const s of STORES) {
+    await db.query(
+      `INSERT INTO merchants (id, tenant_id, brand_name, category, status, description, cac_number)
+       VALUES ($1, $2, $3, $4, 'approved', $5, 'RC 0000000')
+       ON CONFLICT (id) DO UPDATE SET brand_name = EXCLUDED.brand_name, status = 'approved', description = EXCLUDED.description`,
+      [s.id, tenantId, s.brandName, s.category, s.description]);
+    const b = s.branch;
+    await db.query(
+      `INSERT INTO merchant_branches (id, tenant_id, merchant_id, city_id, name, location, address, delivery_radius_m, min_order_kobo, prep_time_min)
+       VALUES ($1, $2, $3, $4, $5, ST_SetSRID(ST_MakePoint($6, $7), 4326)::geography, $8, $9, $10, $11)
+       ON CONFLICT (id) DO UPDATE SET is_open = true, paused_until = NULL, active = true`,
+      [b.id, tenantId, s.id, CITY_ID, b.name, b.lng, b.lat, b.address, b.radius, b.minOrder, b.prep]);
+    await db.query('DELETE FROM opening_hours WHERE branch_id = $1', [b.id]);
+    for (const h of s.hours) {
+      await db.query('INSERT INTO opening_hours (tenant_id, branch_id, weekday, opens, closes) VALUES ($1, $2, $3, $4, $5)', [tenantId, b.id, h.weekday, h.opens, h.closes]);
+    }
+
+    let groupId: string | null = null;
+    if (s.products.some((p) => p.options)) {
+      groupId = id(seq++);
+      await db.query(
+        `INSERT INTO option_groups (id, tenant_id, merchant_id, name, min_select, max_select) VALUES ($1, $2, $3, 'Choose your protein', 1, 1)
+         ON CONFLICT (id) DO NOTHING`, [groupId, tenantId, s.id]);
+      for (const [i, [name, delta]] of ([['Chicken', 50000], ['Beef', 30000], ['Fish', 60000], ['No protein', 0]] as const).entries()) {
+        await db.query(
+          `INSERT INTO product_options (id, tenant_id, group_id, name, price_delta_kobo, sort) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (id) DO NOTHING`,
+          [id(seq++), tenantId, groupId, name, delta, i]);
+      }
+    }
+
+    const categories = [...new Set(s.products.map((p) => p.category))];
+    const categoryIds = new Map<string, string>();
+    for (const [i, name] of categories.entries()) {
+      const cid = id(seq++);
+      categoryIds.set(name, cid);
+      await db.query(
+        `INSERT INTO product_categories (id, tenant_id, merchant_id, name, sort) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (id) DO NOTHING`,
+        [cid, tenantId, s.id, name, i]);
+    }
+    for (const [i, p] of s.products.entries()) {
+      const pid = id(seq++);
+      await db.query(
+        `INSERT INTO products (id, tenant_id, merchant_id, category_id, name, dietary_tags, age_restricted, size_class, sold_by, sort)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         ON CONFLICT (id) DO UPDATE SET active = true, deleted_at = NULL`,
+        [pid, tenantId, s.id, categoryIds.get(p.category), p.name, p.tags ?? [], p.ageRestricted ?? false, p.sizeClass ?? 'small', p.soldBy ?? 'unit', i]);
+      for (const [j, [name, price]] of p.variants.entries()) {
+        await db.query(
+          `INSERT INTO product_variants (id, tenant_id, product_id, name, price_kobo, sort) VALUES ($1, $2, $3, $4, $5, $6)
+           ON CONFLICT (id) DO UPDATE SET price_kobo = EXCLUDED.price_kobo, active = true`,
+          [id(seq++), tenantId, pid, name, price, j]);
+      }
+      if (p.options && groupId) {
+        await db.query(
+          `INSERT INTO product_option_groups (tenant_id, product_id, group_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, [tenantId, pid, groupId]);
+      }
+    }
+  }
 }
 
 main().catch((e: unknown) => {

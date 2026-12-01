@@ -56,6 +56,7 @@ beforeAll(async () => {
     rateLimiter: new MemoryRateLimiter(),
     userStore: new PgUserStore(db),
     auditWriter: new PgAuditWriter(db),
+    db: db,
   }, { logger: false });
   await app.init();
 }, 60_000);

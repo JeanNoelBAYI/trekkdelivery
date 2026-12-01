@@ -34,6 +34,7 @@
   "devDependencies": {
     "@apidevtools/swagger-parser": "^13.1.0",
     "@electric-sql/pglite": "^0.6.1",
+    "@electric-sql/pglite-postgis": "0.3.1",
     "@nestjs/testing": "^11",
     "@swc/core": "^1.16.22",
     "@trekk/api-client": "workspace:^",

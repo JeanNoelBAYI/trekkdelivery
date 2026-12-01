@@ -17,6 +17,13 @@ import { OTP_STORE, OtpService, SMS_SENDER, type OtpStore, type SmsSender } from
 import { SESSION_STORE, SessionService, type SessionStore } from './identity/session.service';
 import { TokenService } from './identity/token.service';
 import { TENANT_DIRECTORY, type TenantDirectory } from './tenancy/tenant-directory';
+import { CLOCK, systemClock, type Clock } from './common/clock';
+import { DB, type Db } from './db/db';
+import { AddressesController, AdminGeoController, GeoController } from './geo/geo.controller';
+import { GeoService } from './geo/geo.service';
+import { AdminMerchantsController, DiscoveryController, MerchantPortalController } from './catalog/catalog.controller';
+import { CatalogService } from './catalog/catalog.service';
+import { MerchantService } from './catalog/merchant.service';
 
 /**
  * Infrastructure adapters are injected, not imported, so the same module runs against
@@ -31,6 +38,9 @@ export interface Adapters {
   rateLimiter: RateLimiter;
   userStore: UserStore;
   auditWriter: AuditWriter;
+  /** Postgres for modules that query it directly (geo, catalogue): spatial SQL has no useful in-memory fake. */
+  db: Db;
+  clock?: Clock;
   /** Extra controllers (tests use this to mount probe routes). */
   extraControllers?: Array<new (...args: never[]) => unknown>;
   extraProviders?: Provider[];
@@ -42,7 +52,12 @@ export class AppModule implements NestModule {
     return {
       module: AppModule,
       imports: [DiscoveryModule],
-      controllers: [HealthController, TenantController, AuthController, MeController, ...(a.extraControllers ?? [])],
+      controllers: [
+        HealthController, TenantController, AuthController, MeController,
+        GeoController, AddressesController, AdminGeoController,
+        DiscoveryController, MerchantPortalController, AdminMerchantsController,
+        ...(a.extraControllers ?? []),
+      ],
       providers: [
         { provide: ENV, useValue: env },
         { provide: TENANT_DIRECTORY, useValue: a.tenantDirectory },
@@ -53,6 +68,11 @@ export class AppModule implements NestModule {
         { provide: RATE_LIMITER, useValue: a.rateLimiter },
         { provide: USER_STORE, useValue: a.userStore },
         { provide: AUDIT_WRITER, useValue: a.auditWriter },
+        { provide: DB, useValue: a.db },
+        { provide: CLOCK, useValue: a.clock ?? systemClock },
+        GeoService,
+        MerchantService,
+        CatalogService,
         TokenService,
         SessionService,
         OtpService,

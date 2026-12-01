@@ -2,6 +2,9 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../generated/prisma/client';
 import { RequestContextStore } from '../common/request-context';
 
+/** Injection token for the shared Db (modules that query Postgres directly: geo, catalogue, orders). */
+export const DB = Symbol('DB');
+
 export type Tx = Parameters<Parameters<PrismaClient['$transaction']>[0]>[0];
 
 /**

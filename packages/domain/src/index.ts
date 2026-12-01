@@ -6,3 +6,4 @@ export * from './tracking-stage';
 export * from './pricing';
 export * from './ledger';
 export * from './phone';
+export * from './opening-hours';

@@ -33,7 +33,7 @@ Status: ✅ = implemented and tested (Phase 2a), ⏳ = later.
 ⏳ POST   /auth/oauth/{google|apple}                      [public]
 ⏳ POST   /auth/password/forgot · /auth/password/reset    (needs email delivery)
 ⏳ DELETE /me (deletion request, NDPA) · GET /me/export
-⏳ GET|POST|PATCH|DELETE /me/addresses[/{id}]           [C] (Phase 3, with PostGIS)
+✅ GET|POST /me/addresses · PATCH|DELETE /me/addresses/{id}   me.read / me.update (pin required, live `serviceable`, one default, max 20 → ADDRESS_LIMIT)
 ⏳ POST   /me/devices                                     push token registration
 ```
 **Tokens response:** `{tokenType, accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, user, mfaEnrollmentRequired, withheldRoles}`. Access token: 10 minutes. Refresh token: 30 days sliding, never past 90 days from the login.
@@ -42,13 +42,41 @@ Status: ✅ = implemented and tested (Phase 2a), ⏳ = later.
 
 **Errors:** `INVALID_CREDENTIALS` (identical for unknown account and wrong password), `MFA_REQUIRED`, `TOTP_INVALID`, `ACCOUNT_SUSPENDED`, `OTP_INVALID`, `OTP_LOCKED`, `REFRESH_INVALID`, `REFRESH_REUSED`, `REFRESH_CONCURRENT`, `RATE_LIMITED` (+ `Retry-After`), `CURRENT_PASSWORD_INVALID`, `VALIDATION_FAILED`.
 
+### Geo
+```
+✅ GET   /geo/serviceability?lat&lng          [public] → {serviceable, zone, city}
+✅ GET|POST /admin/cities                     config.manage
+✅ GET|POST /admin/zones · PATCH /admin/zones/{id}   config.manage (GeoJSON Polygon/MultiPolygon → ZONE_AREA_INVALID, NAME_TAKEN)
+```
+
 ### Discovery & catalogue
 ```
-GET  /discovery/feed?lat&lng             [C] banners, featured, recommended, recent
-GET  /merchants?lat&lng&category&q&sort&filters    [C] only those serving the point
-GET  /merchants/{id} · /merchants/{id}/branches/{bid}/catalog    [C]
-GET  /search?q&lat&lng                   [C] merchants + products
-POST /me/favorites · DELETE /me/favorites/{id}
+✅ GET  /merchants?lat&lng&category&q&limit   [public] stores whose branch reaches the point inside an active zone; orderable first
+✅ GET  /merchants/{id}?lat&lng               [public] branches with open state and deliversToPoint
+✅ GET  /branches/{id}/catalog                [public] sections → products → variants (Money), option groups, availability
+⏳ GET  /discovery/feed?lat&lng               [C] banners, featured, recommended, recent (Phase 4)
+⏳ POST /me/favorites · DELETE /me/favorites/{id}
+```
+Money is always `{amount, currency}` in minor units (kobo). Branch `status`: `{orderable, closesAt, opensAt, pausedUntil}`, computed in the city time zone.
+
+### Merchant portal (scoped to the caller's merchants; others answer 404)
+```
+✅ GET   /merchant/merchants                          merchant.read.own
+✅ PATCH /merchant/branches/{id}                      merchant.update.own {isOpen, pausedUntil, prepTimeMin, deliveryRadiusM, minOrder, acceptsCod}
+✅ PUT   /merchant/branches/{id}/hours                merchant.update.own {slots[]} (overlaps → 400)
+✅ PUT   /merchant/branches/{id}/inventory/{variantId}   catalog.manage.own {available, qty?}
+✅ GET   /merchant/merchants/{id}/catalog             catalog.manage.own (incl. hidden items)
+✅ POST  /merchant/merchants/{id}/categories · PATCH /merchant/categories/{id}
+✅ POST  /merchant/merchants/{id}/option-groups · PUT /merchant/option-groups/{id}
+✅ POST  /merchant/merchants/{id}/products · PATCH|DELETE /merchant/products/{id}   (SOLD_BY_WEIGHT_NOT_ALLOWED, CATALOG_REFERENCE_INVALID)
+```
+
+### Admin: merchants
+```
+✅ GET  /admin/merchants?status&category      merchant.read.any
+✅ POST /admin/merchants                      merchant.approve (draft + owner by phone)
+✅ POST /admin/merchants/{id}/branches        merchant.approve (BRANCH_OUTSIDE_CITY)
+✅ POST /admin/merchants/{id}/status          merchant.approve {status, reason} (MERCHANT_STATUS_INVALID, MERCHANT_NOT_READY)
 ```
 
 ### Cart, quote, checkout

@@ -1,14 +1,13 @@
-import { PGlite } from '@electric-sql/pglite';
-import { citext } from '@electric-sql/pglite/contrib/citext';
-import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
+import type { PGlite } from '@electric-sql/pglite';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { randomBytes } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import pg from 'pg';
 import { PrismaPGlite } from 'pglite-prisma-adapter';
+import { inject } from 'vitest';
 import { Db } from '../src/db/db';
 import { PrismaClient } from '../src/generated/prisma/client';
+import { migrations, newPglite } from './pglite';
 
 export type Query = <T = Record<string, unknown>>(sql: string, params?: unknown[]) => Promise<{ rows: T[]; affectedRows: number }>;
 
@@ -24,11 +23,6 @@ export interface TestDatabase {
   close(): Promise<void>;
 }
 
-function migrations(): string[] {
-  const dir = join(__dirname, '..', 'prisma', 'migrations');
-  return readdirSync(dir).filter((d) => /^\d{14}_/.test(d)).sort().map((m) => readFileSync(join(dir, m, 'migration.sql'), 'utf8'));
-}
-
 /**
  * TEST_DATABASE_URL set (e.g. the local Docker Postgres): a new, uniquely named database is
  * created on that server for this test file and dropped afterwards. Real connections, real
@@ -40,8 +34,10 @@ export async function testDatabase(): Promise<TestDatabase> {
 }
 
 async function pglite(): Promise<TestDatabase> {
-  const pgl = new PGlite({ extensions: { citext, pgcrypto } });
-  for (const sql of migrations()) await pgl.exec(sql);
+  // Start from the migrated snapshot built once by global-setup.ts (or migrate here if there is none).
+  const snapshot = inject('pgliteSnapshot');
+  const pgl = await newPglite(snapshot ? new Blob([readFileSync(snapshot)]) : undefined);
+  if (!snapshot) for (const sql of migrations()) await pgl.exec(sql);
   let prisma: PrismaClient | undefined;
   const wrap = (q: Pick<PGlite, 'query'>): Query => async (sql, params) => {
     const r = await q.query(sql, params as unknown[]);
