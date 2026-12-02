@@ -32,7 +32,7 @@ Status: ✅ = implemented and tested (Phase 2a), ⏳ = later.
 ✅ POST   /me/password           me.update {currentPassword?, newPassword} → 204, signs out other devices
 ⏳ POST   /auth/oauth/{google|apple}                      [public]
 ⏳ POST   /auth/password/forgot · /auth/password/reset    (needs email delivery)
-⏳ DELETE /me (deletion request, NDPA) · GET /me/export
+✅ POST /me/delete {confirm: "DELETE"} (NDPA erasure: pseudonymises the account, keeps orders/ledger 7 years; refused while an order is in progress) · ✅ GET /me/export (JSON) · ✅ GET|PUT /me/privacy (marketing consent, retention notice)
 ✅ GET|POST /me/addresses · PATCH|DELETE /me/addresses/{id}   me.read / me.update (pin required, live `serviceable`, one default, max 20 → ADDRESS_LIMIT)
 ⏳ POST   /me/devices                                     push token registration
 ```
@@ -45,6 +45,7 @@ Status: ✅ = implemented and tested (Phase 2a), ⏳ = later.
 ### Geo
 ```
 ✅ GET   /geo/serviceability?lat&lng          [public] → {serviceable, zone, city}
+✅ GET   /geo/areas                           [public] active delivery areas with a point inside each (address picker; no polygons)
 ✅ GET|POST /admin/cities                     config.manage
 ✅ GET|POST /admin/zones · PATCH /admin/zones/{id}   config.manage (GeoJSON Polygon/MultiPolygon → ZONE_AREA_INVALID, NAME_TAKEN)
 ```
@@ -101,7 +102,8 @@ Money is always `{amount, currency}` in minor units (kobo). Branch `status`: `{o
 GET  /orders/{id}/tracking                                      [C] Phase 5
 ✅ POST /orders/{id}/cancel {reason?}                             [C] before the store accepts; full refund (ORDER_CANCEL_NOT_ALLOWED after)
 GET  /orders/{id}/cancel-preview                                [C] refund amount
-POST /orders/{id}/reviews                                       [C] after DELIVERED
+✅ POST /orders/{id}/review                                    [C] store rating after DELIVERED, once; rider rating with Phase 5
+✅ GET  /merchants/{id}/reviews                                [public] rating + recent reviews (no customer details)
 POST /orders/{id}/substitutions/{itemId}/respond                [C]
 # merchant
 ✅ GET  /merchant/orders?status&branchId · GET /merchant/orders/{id}   [M] own stores; unpaid card orders hidden
@@ -169,7 +171,7 @@ GET  /admin/reports/{type}.csv
 ✅ GET|POST /admin/promotions · PATCH /admin/promotions/{id}   promotion.manage (percent | fixed | free_delivery; platform | merchant | split funding; dates, budget, per-customer limit; PROMO_CODE_TAKEN)
 CRUD /admin/campaigns · /admin/segments · /admin/banners · /admin/featured
 POST /admin/campaigns/{id}/send
-POST /support/tickets [C|K|M] · GET /support/tickets/mine · POST /support/tickets/{id}/messages
+✅ POST /support/tickets [C] · ✅ GET /support/tickets · ✅ GET /support/tickets/{id} · ✅ POST /support/tickets/{id}/messages (customers; courier and merchant with their apps)
 GET  /admin/tickets?queue · PATCH /admin/tickets/{id} · POST /admin/tickets/{id}/notes (internal)
 POST /admin/disputes/{id}/resolve {outcome, refundAmount?}
 ```

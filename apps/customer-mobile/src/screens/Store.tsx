@@ -49,6 +49,7 @@ export function StoreScreen({ route, navigation }: ScreenProps<'Store'>) {
         <Body muted>{branch.name} · {branch.address}</Body>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           <Badge tone={branch.status.orderable ? 'success' : 'warning'} label={status ?? ''} />
+          {catalog.data.merchant.rating.count ? <Badge tone="brand" label={`★ ${catalog.data.merchant.rating.average!.toFixed(1)} · ${catalog.data.merchant.rating.count} rating${catalog.data.merchant.rating.count === 1 ? '' : 's'}`} /> : null}
           <Badge label={`${branch.prepTimeMin} min prep`} />
           {branch.minOrder.amount > 0 ? <Badge label={`Min order ${money(branch.minOrder)}`} /> : null}
         </View>

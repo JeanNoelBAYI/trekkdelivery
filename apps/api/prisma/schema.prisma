@@ -126,19 +126,22 @@ enum UserStatus {
 }
 
 model User {
-  id              String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId        String     @map("tenant_id") @db.Uuid
-  phoneE164       String?    @map("phone_e164") @db.VarChar(16)
-  email           String?    @db.Citext
-  passwordHash    String?    @map("password_hash")
-  displayName     String?    @map("display_name") @db.VarChar(120)
-  locale          String     @default("en-NG") @db.VarChar(10)
-  status          UserStatus @default(active)
-  phoneVerifiedAt DateTime?  @map("phone_verified_at") @db.Timestamptz(3)
-  emailVerifiedAt DateTime?  @map("email_verified_at") @db.Timestamptz(3)
-  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
-  deletedAt       DateTime?  @map("deleted_at") @db.Timestamptz(3)
+  id               String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId         String     @map("tenant_id") @db.Uuid
+  phoneE164        String?    @map("phone_e164") @db.VarChar(16)
+  email            String?    @db.Citext
+  passwordHash     String?    @map("password_hash")
+  displayName      String?    @map("display_name") @db.VarChar(120)
+  locale           String     @default("en-NG") @db.VarChar(10)
+  status           UserStatus @default(active)
+  phoneVerifiedAt  DateTime?  @map("phone_verified_at") @db.Timestamptz(3)
+  emailVerifiedAt  DateTime?  @map("email_verified_at") @db.Timestamptz(3)
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt        DateTime?  @map("deleted_at") @db.Timestamptz(3)
+  /// Marketing messages (offers, newsletters). Off until the customer opts in (NDPA consent). Service messages need no consent.
+  marketingOptIn   Boolean    @default(false) @map("marketing_opt_in")
+  marketingOptInAt DateTime?  @map("marketing_opt_in_at") @db.Timestamptz(3)
 
   tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   staffProfile     StaffProfile?
@@ -148,6 +151,8 @@ model User {
   addresses        Address[]
   carts            Cart[]
   promoRedemptions PromoRedemption[]
+  reviews          Review[]
+  tickets          SupportTicket[]
 
   /// A person can be a customer of two tenants: separate rows, unique per tenant.
   @@unique([tenantId, phoneE164])
@@ -900,6 +905,8 @@ model Order {
   history                    OrderStatusHistory[]
   payments                   Payment[]
   refunds                    Refund[]
+  reviews                    Review[]
+  tickets                    SupportTicket[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, number])
@@ -1090,4 +1097,85 @@ model LedgerEntry {
   @@index([tenantId, transactionId])
   @@index([tenantId, accountId])
   @@map("ledger_entries")
+}
+
+// ───────────── Phase 4: reviews, support, privacy ─────────────
+
+enum ReviewTarget {
+  merchant
+  courier
+}
+
+/// One rating per order and target (the store; the rider from Phase 5). Customers can only review delivered orders.
+model Review {
+  id         String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String       @map("tenant_id") @db.Uuid
+  orderId    String       @map("order_id") @db.Uuid
+  authorId   String       @map("author_id") @db.Uuid
+  targetType ReviewTarget @map("target_type")
+  targetId   String       @map("target_id") @db.Uuid
+  rating     Int          @db.SmallInt
+  comment    String?      @db.VarChar(1000)
+  /// Hidden by moderation (Phase 7): not shown or counted.
+  hidden     Boolean      @default(false)
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  order      Order        @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
+  author     User         @relation(fields: [tenantId, authorId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, orderId, targetType])
+  @@index([tenantId, targetType, targetId, createdAt])
+  @@map("reviews")
+}
+
+enum TicketCategory {
+  order_issue
+  missing_or_wrong_item
+  payment
+  refund
+  account
+  other
+}
+
+enum TicketStatus {
+  open
+  waiting_on_customer
+  resolved
+  closed
+}
+
+/// Customer support request, optionally about one order. Staff work these in the Phase 7 console.
+model SupportTicket {
+  id          String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String          @map("tenant_id") @db.Uuid
+  requesterId String          @map("requester_id") @db.Uuid
+  orderId     String?         @map("order_id") @db.Uuid
+  category    TicketCategory
+  status      TicketStatus    @default(open)
+  subject     String          @db.VarChar(120)
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  requester   User            @relation(fields: [tenantId, requesterId], references: [tenantId, id], onDelete: Restrict)
+  order       Order?          @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
+  messages    TicketMessage[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, requesterId, createdAt])
+  @@index([tenantId, status, createdAt])
+  @@map("support_tickets")
+}
+
+/// Append-only conversation on a ticket. `internal` notes are staff-only and never returned to the customer.
+model TicketMessage {
+  id         String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String        @map("tenant_id") @db.Uuid
+  ticketId   String        @map("ticket_id") @db.Uuid
+  authorId   String        @map("author_id") @db.Uuid
+  authorRole String        @map("author_role") @db.VarChar(20)
+  body       String        @db.VarChar(4000)
+  internal   Boolean       @default(false)
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  ticket     SupportTicket @relation(fields: [tenantId, ticketId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, ticketId, createdAt])
+  @@map("ticket_messages")
 }

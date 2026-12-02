@@ -1,3 +1,4 @@
+import { ratingOf, ratingsFor } from '../engagement/ratings';
 import { Inject, Injectable } from '@nestjs/common';
 import { auditRecord, AUDIT_WRITER, type AuditWriter } from '../audit/audit';
 import { CLOCK, type Clock } from '../common/clock';
@@ -103,7 +104,7 @@ export class CatalogService {
       if (loose.length) sections.push({ id: null, name: 'More', products: loose });
 
       return {
-        merchant: { id: merchant.id, brandName: merchant.brandName, category: merchant.category, logoUrl: merchant.logoUrl },
+        merchant: { id: merchant.id, brandName: merchant.brandName, category: merchant.category, logoUrl: merchant.logoUrl, rating: ratingOf(await ratingsFor(tx, [merchant.id]), merchant.id) },
         branch: branchSummary(branch, hours.get(branchId) ?? [], currency, now),
         categories: sections,
       };

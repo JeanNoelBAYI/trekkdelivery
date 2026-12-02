@@ -9,6 +9,7 @@ import { Prisma } from '../generated/prisma/client';
 import { Policies } from '../identity/policies';
 import { branchSummary, geoPoint, hoursFor, likePattern, loadBranches, tenantCurrency } from './branches';
 import type { HoursSlotInput } from './catalog.contracts';
+import { ratingOf, ratingsFor } from '../engagement/ratings';
 
 type MerchantStatus = 'draft' | 'pending' | 'approved' | 'suspended';
 type Category = 'food' | 'grocery' | 'pharmacy' | 'retail';
@@ -73,14 +74,16 @@ export class MerchantService {
       if (!candidates.length) return { serviceable: true, data: [] };
 
       const ids = candidates.map((c) => c.branchId);
-      const [branches, hours, currency] = await Promise.all([
+      const [branches, hours, currency, ratings] = await Promise.all([
         loadBranches(tx, Prisma.sql`b.id IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})`, q),
         hoursFor(tx, ids),
         tenantCurrency(tx),
+        ratingsFor(tx, candidates.map((c) => c.merchantId)),
       ]);
       const byId = new Map(branches.map((b) => [b.id, b]));
       const cards = candidates.map((c) => ({
         id: c.merchantId, brandName: c.brandName, category: c.category, description: c.description, logoUrl: c.logoUrl,
+        rating: ratingOf(ratings, c.merchantId),
         branch: branchSummary(byId.get(c.branchId)!, hours.get(c.branchId) ?? [], currency, now),
       }));
       cards.sort((a, b) => Number(b.branch.status.orderable) - Number(a.branch.status.orderable)
@@ -98,7 +101,7 @@ export class MerchantService {
       });
       if (!m) throw Problems.notFound('Merchant');
       const branches = await loadBranches(tx, Prisma.sql`b.merchant_id = ${id}::uuid AND b.active`, from);
-      const [hours, currency] = await Promise.all([hoursFor(tx, branches.map((b) => b.id)), tenantCurrency(tx)]);
+      const [hours, currency, ratings] = await Promise.all([hoursFor(tx, branches.map((b) => b.id)), tenantCurrency(tx), ratingsFor(tx, [id])]);
       let serving = new Set<string>();
       if (from) {
         const rows = await tx.$queryRaw<Array<{ id: string }>>`
@@ -110,6 +113,7 @@ export class MerchantService {
       }
       return {
         ...m,
+        rating: ratingOf(ratings, id),
         branches: branches
           .map((b) => ({ ...branchSummary(b, hours.get(b.id) ?? [], currency, now), deliversToPoint: from ? serving.has(b.id) : null }))
           .sort((a, b) => (a.distanceM ?? 0) - (b.distanceM ?? 0) || a.name.localeCompare(b.name)),

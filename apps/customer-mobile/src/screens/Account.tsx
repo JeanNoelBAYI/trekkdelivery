@@ -39,6 +39,8 @@ export function AccountScreen() {
         {notice ? <Alert tone={notice.tone} message={notice.text} /> : null}
       </Card>
       <Row title="Delivery addresses" subtitle={`${addresses.length} saved`} onPress={() => nav.navigate('Addresses')} />
+      <Row title="Help and support" subtitle="Your requests and how to reach us" onPress={() => nav.navigate('Support')} />
+      <Row title="Privacy and data" subtitle="Offers, a copy of your data, delete your account" onPress={() => nav.navigate('Privacy')} />
       <Button title="Sign out" variant="secondary" onPress={signOut} />
     </Page>
   );

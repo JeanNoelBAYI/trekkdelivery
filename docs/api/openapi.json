@@ -4057,6 +4057,157 @@
         }
       }
     },
+    "/me/delete": {
+      "post": {
+        "operationId": "deleteMyAccount",
+        "summary": "Delete my account",
+        "description": "Signs you out everywhere and removes your name, phone, email, addresses and the delivery addresses on past orders. Order and payment records stay for 7 years without them (tax law). Refused while an order is in progress.",
+        "tags": [
+          "Privacy"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "me.update",
+        "x-permission-description": "Update own profile, addresses and devices",
+        "x-error-codes": [
+          "ACCOUNT_HAS_ACTIVE_ORDERS",
+          "STAFF_ACCOUNT",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccountInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/export": {
+      "get": {
+        "operationId": "exportMyData",
+        "summary": "Download everything we hold about you (JSON)",
+        "tags": [
+          "Privacy"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "me.read",
+        "x-permission-description": "Read own profile",
+        "x-error-codes": [
+          "RATE_LIMITED",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataExport"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/me/password": {
       "post": {
         "operationId": "changePassword",
@@ -4110,6 +4261,158 @@
         "responses": {
           "204": {
             "description": "No content"
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/privacy": {
+      "get": {
+        "operationId": "getPrivacy",
+        "summary": "Marketing consent and what we keep for how long",
+        "tags": [
+          "Privacy"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "me.read",
+        "x-permission-description": "Read own profile",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacySettings"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "setPrivacy",
+        "summary": "Opt in or out of marketing messages",
+        "tags": [
+          "Privacy"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "me.update",
+        "x-permission-description": "Update own profile, addresses and devices",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrivacyInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacySettings"
+                }
+              }
+            }
           },
           "4XX": {
             "description": "Client error. See `code` and x-error-codes.",
@@ -5690,6 +5993,80 @@
         }
       }
     },
+    "/merchants/{id}/reviews": {
+      "get": {
+        "operationId": "listMerchantReviews",
+        "summary": "A store rating and its recent reviews",
+        "tags": [
+          "Discovery"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [],
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantReviews"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/openapi.json": {
       "get": {
         "operationId": "openApiDocument",
@@ -6300,6 +6677,425 @@
         }
       }
     },
+    "/orders/{id}/review": {
+      "post": {
+        "operationId": "reviewOrder",
+        "summary": "Rate the store for a delivered order",
+        "description": "Once per order. The rider rating is added with the courier app (Phase 5).",
+        "tags": [
+          "Reviews"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "review.create.own",
+        "x-permission-description": "Review own delivered orders",
+        "x-error-codes": [
+          "REVIEW_NOT_ALLOWED",
+          "ALREADY_REVIEWED",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Review"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/support/tickets": {
+      "get": {
+        "operationId": "listMyTickets",
+        "summary": "My support requests, latest activity first",
+        "tags": [
+          "Support"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "ticket.create.own",
+        "x-permission-description": "Open support tickets about own orders",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketList"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "openTicket",
+        "summary": "Ask for help, optionally about one of your orders",
+        "tags": [
+          "Support"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "ticket.create.own",
+        "x-permission-description": "Open support tickets about own orders",
+        "x-error-codes": [
+          "TICKET_LIMIT",
+          "RATE_LIMITED",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTicketInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ticket"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/support/tickets/{id}": {
+      "get": {
+        "operationId": "getMyTicket",
+        "summary": "One support request with its conversation",
+        "tags": [
+          "Support"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "ticket.create.own",
+        "x-permission-description": "Open support tickets about own orders",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ticket"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/support/tickets/{id}/messages": {
+      "post": {
+        "operationId": "replyToTicket",
+        "summary": "Add a message (reopens a resolved request)",
+        "tags": [
+          "Support"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "ticket.create.own",
+        "x-permission-description": "Open support tickets about own orders",
+        "x-error-codes": [
+          "TICKET_CLOSED",
+          "RATE_LIMITED",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketMessageInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ticket"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/tenant": {
       "get": {
         "operationId": "getTenantProfile",
@@ -6697,13 +7493,37 @@
                   "string",
                   "null"
                 ]
+              },
+              "rating": {
+                "type": "object",
+                "properties": {
+                  "average": {
+                    "description": "1.0 to 5.0, one decimal. Null until the first review",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "average",
+                  "count"
+                ],
+                "additionalProperties": false,
+                "description": "Store rating from customers of delivered orders (hidden reviews excluded)"
               }
             },
             "required": [
               "id",
               "brandName",
               "category",
-              "logoUrl"
+              "logoUrl",
+              "rating"
             ],
             "additionalProperties": false
           },
@@ -7916,6 +8736,43 @@
           "variants"
         ]
       },
+      "CreateTicketInput": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "order_issue",
+              "missing_or_wrong_item",
+              "payment",
+              "refund",
+              "account",
+              "other"
+            ]
+          },
+          "orderId": {
+            "description": "The order this is about (must be yours)",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 120
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        },
+        "required": [
+          "category",
+          "subject",
+          "message"
+        ]
+      },
       "CreateZoneBody": {
         "type": "object",
         "properties": {
@@ -8030,6 +8887,100 @@
           "cityId",
           "name",
           "area"
+        ]
+      },
+      "DataExport": {
+        "type": "object",
+        "properties": {
+          "generatedAt": {
+            "type": "string",
+            "description": "ISO-8601 UTC"
+          },
+          "profile": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "addresses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          },
+          "reviews": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          },
+          "supportTickets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "generatedAt",
+          "profile",
+          "addresses",
+          "orders",
+          "reviews",
+          "supportTickets",
+          "devices"
+        ],
+        "additionalProperties": false,
+        "description": "Everything we hold about you, as JSON (NDPA right of access)"
+      },
+      "DeleteAccountInput": {
+        "type": "object",
+        "properties": {
+          "confirm": {
+            "type": "string",
+            "const": "DELETE",
+            "description": "Type DELETE to confirm"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "confirm"
         ]
       },
       "DeliveryAreaList": {
@@ -8479,6 +9430,29 @@
               "null"
             ]
           },
+          "rating": {
+            "type": "object",
+            "properties": {
+              "average": {
+                "description": "1.0 to 5.0, one decimal. Null until the first review",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "count": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "average",
+              "count"
+            ],
+            "additionalProperties": false,
+            "description": "Store rating from customers of delivered orders (hidden reviews excluded)"
+          },
           "branch": {
             "description": "Nearest branch that delivers to the point",
             "$ref": "#/components/schemas/BranchSummary"
@@ -8490,6 +9464,7 @@
           "category",
           "description",
           "logoUrl",
+          "rating",
           "branch"
         ],
         "additionalProperties": false
@@ -8523,6 +9498,29 @@
               "string",
               "null"
             ]
+          },
+          "rating": {
+            "type": "object",
+            "properties": {
+              "average": {
+                "description": "1.0 to 5.0, one decimal. Null until the first review",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "count": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "average",
+              "count"
+            ],
+            "additionalProperties": false,
+            "description": "Store rating from customers of delivered orders (hidden reviews excluded)"
           },
           "branches": {
             "type": "array",
@@ -8663,6 +9661,7 @@
           "category",
           "description",
           "logoUrl",
+          "rating",
           "branches"
         ],
         "additionalProperties": false
@@ -8725,6 +9724,46 @@
         "required": [
           "event"
         ]
+      },
+      "MerchantReviews": {
+        "type": "object",
+        "properties": {
+          "rating": {
+            "type": "object",
+            "properties": {
+              "average": {
+                "description": "1.0 to 5.0, one decimal. Null until the first review",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "count": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "average",
+              "count"
+            ],
+            "additionalProperties": false,
+            "description": "Store rating from customers of delivered orders (hidden reviews excluded)"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Review"
+            },
+            "description": "Most recent first. Reviews carry no customer details"
+          }
+        },
+        "required": [
+          "rating",
+          "data"
+        ],
+        "additionalProperties": false
       },
       "Money": {
         "type": "object",
@@ -9311,6 +10350,40 @@
               }
             ]
           },
+          "review": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "rating": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "comment": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "createdAt": {
+                    "type": "string",
+                    "description": "ISO-8601 UTC"
+                  }
+                },
+                "required": [
+                  "rating",
+                  "comment",
+                  "createdAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Rating of the store by the customer"
+          },
           "history": {
             "type": "array",
             "items": {
@@ -9358,7 +10431,7 @@
             "items": {
               "type": "string"
             },
-            "description": "What the caller can do now, e.g. cancel, retry_payment, verify_payment"
+            "description": "What the caller can do now, e.g. cancel, retry_payment, verify_payment, review"
           },
           "createdAt": {
             "type": "string",
@@ -9397,6 +10470,7 @@
           "instructions",
           "cancelReason",
           "refund",
+          "review",
           "history",
           "actions",
           "createdAt",
@@ -10133,6 +11207,63 @@
         },
         "required": [
           "data"
+        ],
+        "additionalProperties": false
+      },
+      "PrivacyInput": {
+        "type": "object",
+        "properties": {
+          "marketingOptIn": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "marketingOptIn"
+        ]
+      },
+      "PrivacySettings": {
+        "type": "object",
+        "properties": {
+          "marketingOptIn": {
+            "type": "boolean",
+            "description": "Offers and news by SMS, email and push. Order updates are always sent"
+          },
+          "marketingOptInAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "ISO-8601 UTC"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "retention": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "data": {
+                  "type": "string"
+                },
+                "kept": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "data",
+                "kept"
+              ],
+              "additionalProperties": false
+            },
+            "description": "What we keep and for how long (NDPA notice)"
+          }
+        },
+        "required": [
+          "marketingOptIn",
+          "marketingOptInAt",
+          "retention"
         ],
         "additionalProperties": false
       },
@@ -10888,6 +12019,50 @@
           "refreshToken"
         ]
       },
+      "Review": {
+        "type": "object",
+        "properties": {
+          "rating": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "ISO-8601 UTC"
+          }
+        },
+        "required": [
+          "rating",
+          "comment",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "ReviewInput": {
+        "type": "object",
+        "properties": {
+          "rating": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "comment": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "rating"
+        ]
+      },
       "Serviceability": {
         "type": "object",
         "properties": {
@@ -11180,6 +12355,216 @@
           "slug",
           "name",
           "branding"
+        ],
+        "additionalProperties": false
+      },
+      "Ticket": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "order_issue",
+              "missing_or_wrong_item",
+              "payment",
+              "refund",
+              "account",
+              "other"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "waiting_on_customer",
+              "resolved",
+              "closed"
+            ]
+          },
+          "subject": {
+            "type": "string"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "number": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "id",
+                  "number"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "ISO-8601 UTC"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "ISO-8601 UTC"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "string",
+                  "enum": [
+                    "you",
+                    "support"
+                  ]
+                },
+                "body": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "description": "ISO-8601 UTC"
+                }
+              },
+              "required": [
+                "id",
+                "from",
+                "body",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Oldest first. Internal staff notes are never included"
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "status",
+          "subject",
+          "order",
+          "createdAt",
+          "updatedAt",
+          "messages"
+        ],
+        "additionalProperties": false
+      },
+      "TicketList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TicketSummary"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "TicketMessageInput": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        },
+        "required": [
+          "body"
+        ]
+      },
+      "TicketSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "order_issue",
+              "missing_or_wrong_item",
+              "payment",
+              "refund",
+              "account",
+              "other"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "waiting_on_customer",
+              "resolved",
+              "closed"
+            ]
+          },
+          "subject": {
+            "type": "string"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "number": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "id",
+                  "number"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "ISO-8601 UTC"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "ISO-8601 UTC"
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "status",
+          "subject",
+          "order",
+          "createdAt",
+          "updatedAt"
         ],
         "additionalProperties": false
       },

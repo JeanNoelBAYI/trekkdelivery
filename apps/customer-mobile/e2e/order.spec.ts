@@ -68,6 +68,18 @@ test('customer app: add an address, shop, pay cash on delivery, follow and cance
   await expect(page.getByText('You cancelled this order.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Cancel order' })).toHaveCount(0);
 
+  // Help with this order: a support request linked to it.
+  await page.getByRole('button', { name: 'Get help with this order' }).click();
+  await expect(page.getByText(/About order #\d+/)).toBeVisible();
+  await page.getByRole('radio', { name: 'Missing or wrong item' }).click();
+  await page.getByLabel('Subject').fill('Wrong size');
+  await page.getByLabel('Tell us what happened').fill('I wanted the sachet, not the box');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByText('I wanted the sachet, not the box')).toBeVisible();
+  await expect(page.getByText('Waiting for support')).toBeVisible();
+  await a11y(page);
+  await page.getByRole('link', { name: /back/ }).click();
+
   // History.
   await page.getByRole('link', { name: 'Home, back' }).click();
   await page.getByRole('tab', { name: 'Orders' }).click();

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { apiSchema } from '../openapi/contract';
+import { RatingSchema } from '../engagement/ratings';
 import { LatLngQuery, MinorAmount, MoneySchema, PointBody, PointSchema, Timestamp } from '../openapi/common-schemas';
 
 export const MERCHANT_CATEGORIES = ['food', 'grocery', 'pharmacy', 'retail'] as const;
@@ -54,6 +55,7 @@ export const MerchantCardSchema = apiSchema('MerchantCard', 'response', z.object
   category: Category,
   description: z.string().nullable(),
   logoUrl: z.string().nullable(),
+  rating: RatingSchema,
   branch: BranchSummarySchema.describe('Nearest branch that delivers to the point'),
 }));
 
@@ -73,6 +75,7 @@ export const MerchantDetailSchema = apiSchema('MerchantDetail', 'response', z.ob
   category: Category,
   description: z.string().nullable(),
   logoUrl: z.string().nullable(),
+  rating: RatingSchema,
   branches: z.array(BranchSummarySchema.extend({
     deliversToPoint: z.boolean().nullable().describe('Null when no point was given'),
   })),
@@ -98,7 +101,7 @@ export const CatalogProductSchema = apiSchema('CatalogProduct', 'response', z.ob
 }));
 
 export const BranchCatalogSchema = apiSchema('BranchCatalog', 'response', z.object({
-  merchant: z.object({ id: z.string(), brandName: z.string(), category: Category, logoUrl: z.string().nullable() }),
+  merchant: z.object({ id: z.string(), brandName: z.string(), category: Category, logoUrl: z.string().nullable(), rating: RatingSchema }),
   branch: BranchSummarySchema,
   categories: z.array(z.object({
     id: z.string().nullable().describe('Null: products without a category'),

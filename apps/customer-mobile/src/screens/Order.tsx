@@ -3,13 +3,13 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { Schemas } from '@trekk/api-client';
 import { trackingStage, type OrderStatus } from '@trekk/domain';
 import { TRACKING_STAGE_STYLE } from '@trekk/tokens';
-import { Alert, Body, Button, Card, Heading, StatusBadge } from '@trekk/ui-native';
+import { Alert, Body, Button, Card, Heading, StatusBadge, TextField } from '@trekk/ui-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, View } from 'react-native';
 import { describe, money, useLoad } from '../lib/util';
 import type { RootStack, ScreenProps } from '../nav';
 import { client } from '../session';
-import { Line, Loading, Page, Row } from '../ui';
+import { Chip, ChipRow, Line, Loading, Page, Row } from '../ui';
 import { openPayment } from './Checkout';
 
 type Order = Schemas['Order'];
@@ -156,6 +156,15 @@ export function OrderScreen({ route, navigation }: ScreenProps<'Order'>) {
         ))}
       </Card>
 
+      {o.actions.includes('review') ? <ReviewCard orderId={orderId} storeName={o.merchant.brandName} onDone={(r) => order.setData({ ...o, review: r, actions: o.actions.filter((a) => a !== 'review') })} /> : null}
+      {o.review ? (
+        <Card title="Your rating">
+          <Body>{'★'.repeat(o.review.rating)}{'☆'.repeat(5 - o.review.rating)} ({o.review.rating}/5)</Body>
+          {o.review.comment ? <Body muted>“{o.review.comment}”</Body> : null}
+        </Card>
+      ) : null}
+
+      <Button title="Get help with this order" variant="secondary" onPress={() => navigation.navigate('SupportNew', { orderId: o.id, orderNumber: o.number })} />
       {o.actions.includes('cancel') ? (
         <Button
           title="Cancel order" variant="danger" loading={busy === 'cancel'}
@@ -163,6 +172,34 @@ export function OrderScreen({ route, navigation }: ScreenProps<'Order'>) {
         />
       ) : null}
     </Page>
+  );
+}
+
+const RATING_WORDS = ['', 'Very bad', 'Bad', 'Okay', 'Good', 'Excellent'];
+
+function ReviewCard({ orderId, storeName, onDone }: { orderId: string; storeName: string; onDone: (r: NonNullable<Order['review']>) => void }) {
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const send = async () => {
+    setBusy(true); setError(null);
+    try {
+      onDone(await client.call(client.api.POST('/orders/{id}/review', { params: { path: { id: orderId } }, body: { rating, ...(comment.trim() ? { comment: comment.trim() } : {}) } })));
+    } catch (e) {
+      setError(describe(e, 'Could not send your rating.'));
+      setBusy(false);
+    }
+  };
+  return (
+    <Card title={`How was ${storeName}?`}>
+      <ChipRow label="Rating">
+        {[1, 2, 3, 4, 5].map((n) => <Chip key={n} label={`${n} ★ ${RATING_WORDS[n]}`} selected={rating === n} onPress={() => setRating(n)} />)}
+      </ChipRow>
+      <TextField label="Comment (optional)" value={comment} onChangeText={setComment} maxLength={1000} placeholder="What went well, what could be better" />
+      {error ? <Alert tone="danger" message={error} /> : null}
+      <Button title="Send rating" onPress={send} loading={busy} disabled={!rating} />
+    </Card>
   );
 }
 

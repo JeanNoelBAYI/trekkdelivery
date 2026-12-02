@@ -9,6 +9,10 @@ export type RootStack = {
   Order: { orderId: string; justPlaced?: boolean };
   Addresses: { picking?: boolean } | undefined;
   AddressForm: undefined;
+  Support: undefined;
+  SupportNew: { orderId?: string; orderNumber?: number };
+  Ticket: { ticketId: string };
+  Privacy: undefined;
 };
 
 export type Tabs = { Home: undefined; Orders: undefined; Account: undefined };

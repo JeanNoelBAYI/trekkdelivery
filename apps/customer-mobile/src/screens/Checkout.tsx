@@ -15,7 +15,8 @@ const TIPS = [0, 20000, 50000, 100000]; // kobo: ₦0, ₦200, ₦500, ₦1,000
 
 /** Opens Paystack's checkout page. The order screen confirms the payment with the API when the customer comes back. */
 export async function openPayment(url: string) {
-  await WebBrowser.openBrowserAsync(url, { dismissButtonStyle: 'done', showTitle: true }).catch(() => undefined);
+  // createTask: false keeps Paystack's tab in the app's own task on Android, so closing it returns to the order.
+  await WebBrowser.openBrowserAsync(url, { dismissButtonStyle: 'done', showTitle: true, createTask: false }).catch(() => undefined);
 }
 
 export function CheckoutScreen({ route, navigation }: ScreenProps<'Checkout'>) {

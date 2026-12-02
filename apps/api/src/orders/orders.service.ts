@@ -68,6 +68,7 @@ export class OrdersService {
         history: { orderBy: { version: 'asc' } },
         payments: { orderBy: { createdAt: 'desc' } },
         refunds: { orderBy: { createdAt: 'desc' }, take: 1 },
+        reviews: { where: { targetType: 'merchant' }, take: 1 },
       },
     });
     const [merchant, branch] = await Promise.all([
@@ -84,6 +85,7 @@ export class OrdersService {
       if (CUSTOMER_SELF_CANCEL.includes(o.status)) actions.push('cancel');
       if (o.status === 'PAYMENT_FAILED') actions.push('retry_payment');
       if (o.status === 'PAYMENT_PENDING' && o.paymentMethod === 'card') actions.push('verify_payment');
+      if (o.status === 'DELIVERED' && o.reviews.length === 0) actions.push('review');
     } else if (actor === 'merchant') {
       for (const e of orderMachine.availableEvents(o.status, 'merchant')) actions.push(e);
     }
@@ -109,6 +111,7 @@ export class OrdersService {
       },
       instructions: o.instructions, cancelReason: o.cancelReason,
       refund: refund ? { status: refund.status, amount: m(refund.amountKobo) } : null,
+      review: o.reviews[0] ? { rating: o.reviews[0].rating, comment: o.reviews[0].comment, createdAt: o.reviews[0].createdAt.toISOString() } : null,
       history: o.history.map((h) => ({ status: h.toStatus, at: h.at.toISOString(), actor: h.actorType })),
       actions,
       createdAt: o.createdAt.toISOString(), placedAt: o.placedAt?.toISOString() ?? null,

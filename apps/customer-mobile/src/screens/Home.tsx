@@ -77,6 +77,7 @@ export function HomeScreen() {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
               <Badge tone={b.status.orderable ? 'success' : 'neutral'} label={status ?? ''} />
               {b.minOrder.amount > 0 ? <Badge label={`Min ${money(b.minOrder)}`} /> : null}
+              {m.rating.count ? <Badge tone="brand" label={`★ ${m.rating.average!.toFixed(1)} (${m.rating.count})`} /> : null}
               {b.acceptsCod ? <Badge label="Cash on delivery" /> : null}
             </View>
           </Row>

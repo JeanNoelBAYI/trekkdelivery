@@ -694,6 +694,43 @@ export interface paths {
         patch: operations["updateAddress"];
         trace?: never;
     };
+    "/me/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete my account
+         * @description Signs you out everywhere and removes your name, phone, email, addresses and the delivery addresses on past orders. Order and payment records stay for 7 years without them (tax law). Refused while an order is in progress.
+         */
+        post: operations["deleteMyAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download everything we hold about you (JSON) */
+        get: operations["exportMyData"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/password": {
         parameters: {
             query?: never;
@@ -708,6 +745,24 @@ export interface paths {
          * @description Signs out every other device. The current password is required when one exists.
          */
         post: operations["changePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/privacy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Marketing consent and what we keep for how long */
+        get: operations["getPrivacy"];
+        /** Opt in or out of marketing messages */
+        put: operations["setPrivacy"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -993,6 +1048,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/merchants/{id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A store rating and its recent reviews */
+        get: operations["listMerchantReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/openapi.json": {
         parameters: {
             query?: never;
@@ -1102,6 +1174,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orders/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rate the store for a delivered order
+         * @description Once per order. The rider rating is added with the courier app (Phase 5).
+         */
+        post: operations["reviewOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My support requests, latest activity first */
+        get: operations["listMyTickets"];
+        put?: never;
+        /** Ask for help, optionally about one of your orders */
+        post: operations["openTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support/tickets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One support request with its conversation */
+        get: operations["getMyTicket"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support/tickets/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a message (reopens a resolved request) */
+        post: operations["replyToTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenant": {
         parameters: {
             query?: never;
@@ -1197,6 +1341,12 @@ export interface components {
                 /** @enum {string} */
                 category: "food" | "grocery" | "pharmacy" | "retail";
                 logoUrl: string | null;
+                /** @description Store rating from customers of delivered orders (hidden reviews excluded) */
+                rating: {
+                    /** @description 1.0 to 5.0, one decimal. Null until the first review */
+                    average: number | null;
+                    count: number;
+                };
             };
             branch: components["schemas"]["BranchSummary"];
             categories: {
@@ -1466,6 +1616,17 @@ export interface components {
                 active?: boolean;
             }[];
         };
+        CreateTicketInput: {
+            /** @enum {string} */
+            category: "order_issue" | "missing_or_wrong_item" | "payment" | "refund" | "account" | "other";
+            /**
+             * Format: uuid
+             * @description The order this is about (must be yours)
+             */
+            orderId?: string;
+            subject: string;
+            message: string;
+        };
         CreateZoneBody: {
             /** Format: uuid */
             cityId: string;
@@ -1488,6 +1649,37 @@ export interface components {
             };
             /** @default true */
             active?: boolean;
+        };
+        /** @description Everything we hold about you, as JSON (NDPA right of access) */
+        DataExport: {
+            /** @description ISO-8601 UTC */
+            generatedAt: string;
+            profile: {
+                [key: string]: unknown;
+            };
+            addresses: {
+                [key: string]: unknown;
+            }[];
+            orders: {
+                [key: string]: unknown;
+            }[];
+            reviews: {
+                [key: string]: unknown;
+            }[];
+            supportTickets: {
+                [key: string]: unknown;
+            }[];
+            devices: {
+                [key: string]: unknown;
+            }[];
+        };
+        DeleteAccountInput: {
+            /**
+             * @description Type DELETE to confirm
+             * @constant
+             */
+            confirm: "DELETE";
+            reason?: string;
         };
         DeliveryAreaList: {
             data: {
@@ -1587,6 +1779,12 @@ export interface components {
             category: "food" | "grocery" | "pharmacy" | "retail";
             description: string | null;
             logoUrl: string | null;
+            /** @description Store rating from customers of delivered orders (hidden reviews excluded) */
+            rating: {
+                /** @description 1.0 to 5.0, one decimal. Null until the first review */
+                average: number | null;
+                count: number;
+            };
             /** @description Nearest branch that delivers to the point */
             branch: components["schemas"]["BranchSummary"];
         };
@@ -1597,6 +1795,12 @@ export interface components {
             category: "food" | "grocery" | "pharmacy" | "retail";
             description: string | null;
             logoUrl: string | null;
+            /** @description Store rating from customers of delivered orders (hidden reviews excluded) */
+            rating: {
+                /** @description 1.0 to 5.0, one decimal. Null until the first review */
+                average: number | null;
+                count: number;
+            };
             branches: {
                 id: string;
                 name: string;
@@ -1639,6 +1843,16 @@ export interface components {
             event: "merchant_accept" | "merchant_reject" | "start_preparing" | "mark_ready" | "merchant_cancel";
             /** @description Required to reject or cancel */
             reason?: string;
+        };
+        MerchantReviews: {
+            /** @description Store rating from customers of delivered orders (hidden reviews excluded) */
+            rating: {
+                /** @description 1.0 to 5.0, one decimal. Null until the first review */
+                average: number | null;
+                count: number;
+            };
+            /** @description Most recent first. Reviews carry no customer details */
+            data: components["schemas"]["Review"][];
         };
         Money: {
             /** @description Minor units, e.g. kobo: 150000 = ₦1,500.00 */
@@ -1771,6 +1985,13 @@ export interface components {
                 status: "pending" | "processed" | "failed";
                 amount: components["schemas"]["Money"];
             } | null;
+            /** @description Rating of the store by the customer */
+            review: {
+                rating: number;
+                comment: string | null;
+                /** @description ISO-8601 UTC */
+                createdAt: string;
+            } | null;
             history: {
                 /** @enum {string} */
                 status: "PAYMENT_PENDING" | "PAYMENT_FAILED" | "PAYMENT_CONFIRMED" | "ORDER_PLACED" | "MERCHANT_ACCEPTED" | "MERCHANT_REJECTED" | "PREPARING" | "READY_FOR_PICKUP" | "ORDER_PICKED_UP" | "DELIVERED" | "DELIVERY_FAILED" | "CUSTOMER_CANCELLED" | "MERCHANT_CANCELLED" | "REFUND_PENDING" | "REFUNDED" | "DISPUTED";
@@ -1778,7 +1999,7 @@ export interface components {
                 at: string;
                 actor: string;
             }[];
-            /** @description What the caller can do now, e.g. cancel, retry_payment, verify_payment */
+            /** @description What the caller can do now, e.g. cancel, retry_payment, verify_payment, review */
             actions: string[];
             /** @description ISO-8601 UTC */
             createdAt: string;
@@ -1978,6 +2199,19 @@ export interface components {
         PricingRuleList: {
             data: components["schemas"]["PricingRule"][];
         };
+        PrivacyInput: {
+            marketingOptIn: boolean;
+        };
+        PrivacySettings: {
+            /** @description Offers and news by SMS, email and push. Order updates are always sent */
+            marketingOptIn: boolean;
+            marketingOptInAt: string | null;
+            /** @description What we keep and for how long (NDPA notice) */
+            retention: {
+                data: string;
+                kept: string;
+            }[];
+        };
         Problem: {
             /** @description Documentation URL for this error type */
             type: string;
@@ -2152,6 +2386,16 @@ export interface components {
         RefreshBody: {
             refreshToken: string;
         };
+        Review: {
+            rating: number;
+            comment: string | null;
+            /** @description ISO-8601 UTC */
+            createdAt: string;
+        };
+        ReviewInput: {
+            rating: number;
+            comment?: string;
+        };
         Serviceability: {
             serviceable: boolean;
             zone: {
@@ -2220,6 +2464,53 @@ export interface components {
                 primaryColor: string | null;
                 logoUrl: string | null;
             };
+        };
+        Ticket: {
+            id: string;
+            /** @enum {string} */
+            category: "order_issue" | "missing_or_wrong_item" | "payment" | "refund" | "account" | "other";
+            /** @enum {string} */
+            status: "open" | "waiting_on_customer" | "resolved" | "closed";
+            subject: string;
+            order: {
+                id: string;
+                number: number;
+            } | null;
+            /** @description ISO-8601 UTC */
+            createdAt: string;
+            /** @description ISO-8601 UTC */
+            updatedAt: string;
+            /** @description Oldest first. Internal staff notes are never included */
+            messages: {
+                id: string;
+                /** @enum {string} */
+                from: "you" | "support";
+                body: string;
+                /** @description ISO-8601 UTC */
+                createdAt: string;
+            }[];
+        };
+        TicketList: {
+            data: components["schemas"]["TicketSummary"][];
+        };
+        TicketMessageInput: {
+            body: string;
+        };
+        TicketSummary: {
+            id: string;
+            /** @enum {string} */
+            category: "order_issue" | "missing_or_wrong_item" | "payment" | "refund" | "account" | "other";
+            /** @enum {string} */
+            status: "open" | "waiting_on_customer" | "resolved" | "closed";
+            subject: string;
+            order: {
+                id: string;
+                number: number;
+            } | null;
+            /** @description ISO-8601 UTC */
+            createdAt: string;
+            /** @description ISO-8601 UTC */
+            updatedAt: string;
         };
         TokenResponse: {
             /** @constant */
@@ -4574,6 +4865,90 @@ export interface operations {
             };
         };
     };
+    deleteMyAccount: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteAccountInput"];
+            };
+        };
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    exportMyData: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataExport"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     changePassword: {
         parameters: {
             query?: never;
@@ -4596,6 +4971,92 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getPrivacy: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacySettings"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    setPrivacy: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrivacyInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacySettings"];
+                };
             };
             /** @description Client error. See `code` and x-error-codes. */
             "4XX": {
@@ -5394,6 +5855,49 @@ export interface operations {
             };
         };
     };
+    listMerchantReviews: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerchantReviews"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     openApiDocument: {
         parameters: {
             query?: never;
@@ -5678,6 +6182,229 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    reviewOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listMyTickets: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketList"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    openTicket: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTicketInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ticket"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getMyTicket: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ticket"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    replyToTicket: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketMessageInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ticket"];
                 };
             };
             /** @description Client error. See `code` and x-error-codes. */

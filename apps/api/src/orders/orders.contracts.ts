@@ -68,8 +68,9 @@ export const OrderSchema = apiSchema('Order', 'response', z.object({
   instructions: z.string().nullable(),
   cancelReason: z.string().nullable(),
   refund: z.object({ status: z.enum(['pending', 'processed', 'failed']), amount: MoneySchema }).nullable(),
+  review: z.object({ rating: z.number().int(), comment: z.string().nullable(), createdAt: Timestamp }).nullable().describe('Rating of the store by the customer'),
   history: z.array(z.object({ status: Status, at: Timestamp, actor: z.string() })),
-  actions: z.array(z.string()).describe('What the caller can do now, e.g. cancel, retry_payment, verify_payment'),
+  actions: z.array(z.string()).describe('What the caller can do now, e.g. cancel, retry_payment, verify_payment, review'),
   createdAt: Timestamp,
   placedAt: Timestamp.nullable(),
 }));
