@@ -19,6 +19,10 @@ import type { OrderQuery, PaymentSettingsBody, PaystackKeysBody, PlaceOrderBody 
 import { cancelDeliveryForOrder, createDeliveryForOrder } from '../dispatch/delivery-flow';
 import { CUSTOMER_SELF_CANCEL, lockOrder, OrderProblems, transition, type OrderRef } from './order-flow';
 
+export const OpsProblems = {
+  notRefundable: (detail: string) => new ProblemError(409, 'NOT_REFUNDABLE', 'This order cannot be refunded here', detail),
+};
+
 export const ItemProblems = {
   tooLate: () => new ProblemError(409, 'ITEM_CHANGE_NOT_ALLOWED', 'Items can only be changed after accepting and before pickup'),
   alreadyChanged: () => new ProblemError(409, 'ITEM_ALREADY_CHANGED', 'This item was already removed or replaced'),
@@ -478,6 +482,61 @@ export class OrdersService {
     await this.audit.write(auditRecord({ action: `order.item_${action === 'refund' ? 'removed' : 'substituted'}`, entityType: 'order', entityId: id, after: { itemId, substituteVariantId: substituteVariantId ?? null } }));
     await this.payments.sendRefunds(refunds);
     return this.db.inTenant((tx) => this.view(tx, id, 'merchant'));
+  }
+
+  async adminGet(id: string) {
+    return this.db.inTenant(async (tx) => {
+      if (!(await tx.order.findUnique({ where: { id }, select: { id: true } }))) throw Problems.notFound('Order');
+      return this.view(tx, id, 'ops');
+    });
+  }
+
+  /** Ops cancels for either party before pickup (PRD J4): reason required, full refund, courier job withdrawn, audited. */
+  async opsCancel(p: Principal, id: string, reason: string) {
+    const now = this.clock.now();
+    const { refunds, from } = await this.db.inTenant(async (tx) => {
+      const o = await lockOrder(tx, id);
+      if (!o) throw Problems.notFound('Order');
+      const event = orderMachine.can(o.status, 'customer_cancel', 'ops') ? 'customer_cancel' : 'merchant_cancel';
+      const next = await transition(tx, o, event, 'ops', { at: now, actorId: p.userId, reason });
+      await cancelDeliveryForOrder(tx, id, now);
+      return { refunds: await this.afterClose(tx, next, reason, now), from: o.status };
+    });
+    await this.audit.write(auditRecord({ action: 'order.ops_cancelled', entityType: 'order', entityId: id, before: { status: from }, reason }));
+    await this.payments.sendRefunds(refunds);
+    return this.db.inTenant((tx) => this.view(tx, id, 'ops'));
+  }
+
+  /**
+   * Ops refunds a card order after the fact: a failed delivery is refunded in full (the order moves to REFUND_PENDING);
+   * a delivered or disputed order can get a partial goodwill refund, booked as a platform expense. Cash orders cannot be
+   * refunded through Paystack.
+   */
+  async opsRefund(p: Principal, id: string, reason: string, amountKobo?: number) {
+    const now = this.clock.now();
+    const refunds = await this.db.inTenant(async (tx) => {
+      const o = await lockOrder(tx, id);
+      if (!o) throw Problems.notFound('Order');
+      const captured = await tx.payment.findFirst({ where: { orderId: id, status: 'succeeded', method: 'card' } });
+      if (!captured) throw OpsProblems.notRefundable('Only card payments can be refunded here; cash orders are settled in cash');
+      const completed = !!(await tx.ledgerTransaction.findFirst({ where: { refType: 'order', refId: id, type: 'order.completed' }, select: { id: true } }));
+      if (o.status === 'DELIVERY_FAILED') {
+        const r = await this.payments.recordRefund(tx, o, captured, reason, amountKobo === undefined ? undefined : BigInt(amountKobo), completed);
+        if (!r) throw OpsProblems.notRefundable('Everything was already refunded');
+        await transition(tx, o, 'start_refund', 'ops', { at: now, actorId: p.userId, reason });
+        return [r];
+      }
+      if (o.status === 'DELIVERED' || o.status === 'DISPUTED') {
+        if (amountKobo === undefined) throw Problems.validation([{ path: 'amount', message: 'Give the amount to refund for a delivered order' }]);
+        const r = await this.payments.recordRefund(tx, o, captured, reason, BigInt(amountKobo), true);
+        if (!r) throw OpsProblems.notRefundable('Everything was already refunded');
+        return [r];
+      }
+      throw OpsProblems.notRefundable(`Orders that are ${o.status} are refunded by cancelling them`);
+    });
+    await this.audit.write(auditRecord({ action: 'order.ops_refund', entityType: 'order', entityId: id, after: { amount: refunds[0]!.amountKobo }, reason }));
+    await this.payments.sendRefunds(refunds);
+    return this.db.inTenant((tx) => this.view(tx, id, 'ops'));
   }
 
   async adminList(q: z.infer<typeof OrderQuery>) {

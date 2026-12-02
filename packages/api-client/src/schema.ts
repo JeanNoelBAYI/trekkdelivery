@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/admin/branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Name, brand colour and logo */
+        put: operations["setBranding"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/cities": {
         parameters: {
             query?: never;
@@ -90,6 +107,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/dispatch/deliveries/{id}/reassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take a job from its courier before pickup; give it to another or back to dispatch */
+        post: operations["opsReassignDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/dispatch/settings": {
         parameters: {
             query?: never;
@@ -117,6 +151,92 @@ export interface paths {
         };
         /** Jobs waiting for a courier */
         get: operations["adminUnassignedDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/finance/payout-batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Payout batches, newest first */
+        get: operations["listPayoutBatches"];
+        put?: never;
+        /** Freeze what stores or couriers are owed into a draft batch */
+        post: operations["createPayoutBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/finance/payout-batches/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A batch with its payouts */
+        get: operations["getPayoutBatch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/finance/payout-batches/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Second person approves: transfers are sent through Paystack */
+        post: operations["approvePayoutBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/finance/payout-batches/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a draft batch */
+        post: operations["cancelPayoutBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/finance/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Payments, refunds and payouts against the ledger for a period */
+        get: operations["getReconciliation"];
         put?: never;
         post?: never;
         delete?: never;
@@ -254,6 +374,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/ops/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Active orders (with delays) and online couriers */
+        get: operations["opsLive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/orders": {
         parameters: {
             query?: never;
@@ -265,6 +402,57 @@ export interface paths {
         get: operations["adminListOrders"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One order with its courier job and codes */
+        get: operations["adminGetOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel for either party before pickup (full refund, courier job withdrawn) */
+        post: operations["opsCancelOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orders/{id}/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refund a failed delivery in full, or part of a delivered order (goodwill) */
+        post: operations["opsRefundOrder"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1619,6 +1807,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/platform/tenants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tenants with stores, couriers and recent orders */
+        get: operations["platformListTenants"];
+        put?: never;
+        /** Create a tenant and its first super admin */
+        post: operations["platformCreateTenant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/tenants/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Activate (go live) or suspend a tenant */
+        post: operations["platformSetTenantStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/support/tickets": {
         parameters: {
             query?: never;
@@ -1820,6 +2043,19 @@ export interface components {
                 } | null;
                 pausedUntil: string | null;
             };
+        };
+        Branding: {
+            slug: string;
+            name: string;
+            branding: {
+                primaryColor: string | null;
+                logoUrl: string | null;
+            };
+        };
+        BrandingInput: {
+            name?: string;
+            primaryColor?: string | null;
+            logoUrl?: string | null;
         };
         CancelOrderInput: {
             reason?: string;
@@ -2169,6 +2405,10 @@ export interface components {
                 displayName?: string;
             };
         };
+        CreatePayoutBatchInput: {
+            /** @enum {string} */
+            kind: "merchant" | "courier";
+        };
         CreateProductBody: {
             categoryId?: string | null;
             name: string;
@@ -2196,6 +2436,21 @@ export interface components {
                 /** @default true */
                 active?: boolean;
             }[];
+        };
+        CreateTenantInput: {
+            slug: string;
+            name: string;
+            primaryColor?: string;
+            /**
+             * @default NGN
+             * @enum {string}
+             */
+            currency?: "NGN";
+            admin: {
+                /** Format: email */
+                email: string;
+                name: string;
+            };
         };
         CreateTicketInput: {
             /** @enum {string} */
@@ -2230,6 +2485,15 @@ export interface components {
             };
             /** @default true */
             active?: boolean;
+        };
+        CreatedTenant: {
+            tenant: components["schemas"]["PlatformTenant"];
+            admin: {
+                email: string;
+                /** @description Shown once. The admin changes it and sets up an authenticator */
+                temporaryPassword: string;
+                signInUrl: string;
+            };
         };
         CurrentOffer: {
             offer: {
@@ -2712,6 +2976,52 @@ export interface components {
             /** Format: uuid */
             branchId: string;
         };
+        OpsCancelInput: {
+            reason: string;
+        };
+        OpsLive: {
+            /** @description ISO-8601 UTC */
+            at: string;
+            delayedCount: number;
+            orders: {
+                id: string;
+                number: number;
+                status: string;
+                stage: string;
+                merchant: string;
+                branch: string;
+                ageMinutes: number;
+                paymentMethod: string;
+                total: components["schemas"]["Money"];
+                delivery: {
+                    id: string;
+                    status: string;
+                    courierId: string | null;
+                    courierName: string | null;
+                    failedOffers: number;
+                } | null;
+                /** @description Why the order is late, if it is */
+                delayed: string | null;
+            }[];
+            couriers: {
+                id: string;
+                name: string;
+                vehicleType: string;
+                activeJobs: number;
+                location: {
+                    lat: number;
+                    lng: number;
+                    /** @description ISO-8601 UTC */
+                    at: string;
+                    ageSeconds: number;
+                } | null;
+            }[];
+        };
+        OpsRefundInput: {
+            reason: string;
+            /** @description Required for delivered orders (partial goodwill refund); default: everything not yet refunded */
+            amount?: number;
+        };
         OptionGroupBody: {
             name: string;
             /** @default 0 */
@@ -2919,6 +3229,53 @@ export interface components {
             /** @description Largest order total payable in cash */
             codMaxOrder: number;
         };
+        PayoutBatch: {
+            id: string;
+            /** @enum {string} */
+            kind: "merchant" | "courier";
+            /** @enum {string} */
+            status: "draft" | "processing" | "completed" | "cancelled";
+            total: components["schemas"]["Money"];
+            createdBy: string;
+            approvedBy: string | null;
+            /** @description ISO-8601 UTC */
+            createdAt: string;
+            approvedAt: string | null;
+            payouts: {
+                id: string;
+                name: string;
+                beneficiaryId: string;
+                amount: components["schemas"]["Money"];
+                earnings: components["schemas"]["Money"];
+                tips: components["schemas"]["Money"];
+                cashNetted: components["schemas"]["Money"];
+                bank: {
+                    code: string;
+                    accountLast4: string;
+                    accountName: string;
+                } | null;
+                /** @enum {string} */
+                status: "pending" | "processing" | "success" | "failed" | "reversed" | "skipped";
+                reference: string;
+                failureReason: string | null;
+                sentAt: string | null;
+                settledAt: string | null;
+            }[];
+        };
+        PayoutBatchList: {
+            data: {
+                id: string;
+                /** @enum {string} */
+                kind: "merchant" | "courier";
+                /** @enum {string} */
+                status: "draft" | "processing" | "completed" | "cancelled";
+                total: components["schemas"]["Money"];
+                payouts: number;
+                /** @description ISO-8601 UTC */
+                createdAt: string;
+                approvedAt: string | null;
+            }[];
+        };
         PaystackKeysInput: {
             secretKey: string;
             publicKey: string;
@@ -2936,6 +3293,23 @@ export interface components {
             paymentMethod: "card" | "cod";
             /** @description For the store and the rider, e.g. "call at the gate" */
             instructions?: string;
+        };
+        PlatformTenant: {
+            id: string;
+            slug: string;
+            name: string;
+            /** @enum {string} */
+            status: "onboarding" | "active" | "suspended";
+            /** @description ISO-8601 UTC */
+            createdAt: string;
+            primaryColor: string | null;
+            approvedStores: number;
+            approvedCouriers: number;
+            orders30d: number;
+            admins: number;
+        };
+        PlatformTenantList: {
+            data: components["schemas"]["PlatformTenant"][];
         };
         Point: {
             lat: number;
@@ -3215,6 +3589,36 @@ export interface components {
              */
             tip?: number;
         };
+        ReassignInput: {
+            reason: string;
+            /**
+             * Format: uuid
+             * @description Give the job to this courier; omit to send it back to automatic dispatch
+             */
+            courierId?: string;
+        };
+        Reconciliation: {
+            /** @description ISO-8601 UTC */
+            from: string;
+            /** @description ISO-8601 UTC */
+            to: string;
+            allMatch: boolean;
+            /** @description What should be in the tenant Paystack balance per the ledger */
+            pspClearingBalance: components["schemas"]["Money"];
+            lines: {
+                name: string;
+                records: components["schemas"]["Money"];
+                ledger: components["schemas"]["Money"];
+                difference: components["schemas"]["Money"];
+                matches: boolean;
+            }[];
+        };
+        ReconciliationQuery: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+        };
         RefreshBody: {
             refreshToken: string;
         };
@@ -3296,6 +3700,11 @@ export interface components {
                 primaryColor: string | null;
                 logoUrl: string | null;
             };
+        };
+        TenantStatusInput: {
+            /** @enum {string} */
+            status: "onboarding" | "active" | "suspended";
+            reason: string;
         };
         Ticket: {
             id: string;
@@ -3529,6 +3938,51 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    setBranding: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandingInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     adminListCities: {
         parameters: {
             query?: never;
@@ -3799,6 +4253,53 @@ export interface operations {
             };
         };
     };
+    opsReassignDelivery: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReassignInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsLive"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     adminGetDispatchSettings: {
         parameters: {
             query?: never;
@@ -3904,6 +4405,265 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnassignedDeliveries"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listPayoutBatches: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutBatchList"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createPayoutBatch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePayoutBatchInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutBatch"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getPayoutBatch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutBatch"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    approvePayoutBatch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutBatch"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    cancelPayoutBatch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutBatch"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getReconciliation: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reconciliation"];
                 };
             };
             /** @description Client error. See `code` and x-error-codes. */
@@ -4285,6 +5045,47 @@ export interface operations {
             };
         };
     };
+    opsLive: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsLive"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     adminListOrders: {
         parameters: {
             query?: {
@@ -4308,6 +5109,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderList"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminGetOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    opsCancelOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsCancelInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    opsRefundOrder: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsRefundInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
                 };
             };
             /** @description Client error. See `code` and x-error-codes. */
@@ -8234,6 +9172,139 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Review"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    platformListTenants: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformTenantList"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    platformCreateTenant: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTenantInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedTenant"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    platformSetTenantStatus: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TenantStatusInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformTenant"];
                 };
             };
             /** @description Client error. See `code` and x-error-codes. */

@@ -66,3 +66,23 @@ describe('dispatch scoring', () => {
     expect(() => cashRemittancePostings(0)).toThrow();
   });
 });
+
+describe('payout and compensation postings', () => {
+  it('courier payout nets the cash they hold against earnings and tips', async () => {
+    const { courierPayoutPostings, courierNetPayout, merchantPayoutPostings, compensationRefundPostings, reversePostings, assertBalanced: ok } = await import('../src');
+    expect(courierNetPayout({ earnings: 300_000, tips: 50_000, cashHeld: 120_000 })).toBe(230_000);
+    const p = courierPayoutPostings({ earnings: 300_000, tips: 50_000, cashHeld: 120_000 });
+    ok(p);
+    expect(p).toEqual([
+      { account: 'courier_payable', owner: 'courier', direction: 'dr', amount: 300_000 },
+      { account: 'courier_tips_payable', owner: 'courier', direction: 'dr', amount: 50_000 },
+      { account: 'courier_cash_held', owner: 'courier', direction: 'cr', amount: 120_000 },
+      { account: 'psp_clearing', owner: 'platform', direction: 'cr', amount: 230_000 },
+    ]);
+    expect(() => courierPayoutPostings({ earnings: 100, tips: 0, cashHeld: 500 })).toThrow(); // owes cash: nothing to pay
+    expect(merchantPayoutPostings(9_000)[0]).toMatchObject({ account: 'merchant_payable', direction: 'dr' });
+    expect(compensationRefundPostings(2_000)[0]).toMatchObject({ account: 'compensation_expense', direction: 'dr' });
+    const back = reversePostings(p);
+    expect(back[0]).toMatchObject({ account: 'courier_payable', direction: 'cr', amount: 300_000 });
+  });
+});

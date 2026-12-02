@@ -1001,18 +1001,22 @@ model Payment {
 }
 
 model Refund {
-  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId    String       @map("tenant_id") @db.Uuid
-  orderId     String       @map("order_id") @db.Uuid
-  paymentId   String       @map("payment_id") @db.Uuid
-  amountKobo  BigInt       @map("amount_kobo")
-  status      RefundStatus @default(pending)
-  reason      String       @db.VarChar(300)
-  providerRef String?      @map("provider_ref") @db.VarChar(64)
-  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  processedAt DateTime?    @map("processed_at") @db.Timestamptz(3)
-  order       Order        @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
-  payment     Payment      @relation(fields: [tenantId, paymentId], references: [tenantId, id], onDelete: Restrict)
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String       @map("tenant_id") @db.Uuid
+  orderId       String       @map("order_id") @db.Uuid
+  paymentId     String       @map("payment_id") @db.Uuid
+  amountKobo    BigInt       @map("amount_kobo")
+  status        RefundStatus @default(pending)
+  reason        String       @db.VarChar(300)
+  providerRef   String?      @map("provider_ref") @db.VarChar(64)
+  /// After the order was completed (compensation): posted as a platform expense instead of releasing the prepayment.
+  afterDelivery Boolean      @default(false) @map("after_delivery")
+  attempts      Int          @default(1)
+  lastAttemptAt DateTime?    @map("last_attempt_at") @db.Timestamptz(3)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  processedAt   DateTime?    @map("processed_at") @db.Timestamptz(3)
+  order         Order        @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Restrict)
+  payment       Payment      @relation(fields: [tenantId, paymentId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, id])
   @@index([tenantId, orderId])
@@ -1410,4 +1414,79 @@ model CashRemittance {
 
   @@index([tenantId, courierId, createdAt])
   @@map("cash_remittances")
+}
+
+// ───────────── Phase 7: settlements and payouts ─────────────
+
+enum PayoutKind {
+  merchant
+  courier
+}
+
+enum PayoutBatchStatus {
+  draft
+  processing
+  completed
+  cancelled
+}
+
+enum PayoutStatus {
+  pending
+  processing
+  success
+  failed
+  reversed
+  skipped
+}
+
+/// A settlement run. Maker-checker: created by one finance user, approved (sent) by another.
+model PayoutBatch {
+  id         String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String            @map("tenant_id") @db.Uuid
+  kind       PayoutKind
+  status     PayoutBatchStatus @default(draft)
+  currency   String            @db.Char(3)
+  totalKobo  BigInt            @map("total_kobo")
+  createdBy  String            @map("created_by") @db.Uuid
+  approvedBy String?           @map("approved_by") @db.Uuid
+  approvedAt DateTime?         @map("approved_at") @db.Timestamptz(3)
+  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  payouts    Payout[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, kind, createdAt])
+  @@map("payout_batches")
+}
+
+/// One transfer to a store or courier bank account. Amount and ledger figures are frozen when the batch is created.
+model Payout {
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String       @map("tenant_id") @db.Uuid
+  batchId         String       @map("batch_id") @db.Uuid
+  beneficiaryType PayoutKind   @map("beneficiary_type")
+  beneficiaryId   String       @map("beneficiary_id") @db.Uuid
+  name            String       @db.VarChar(120)
+  amountKobo      BigInt       @map("amount_kobo")
+  /// Courier payouts: the balances being settled (earnings, tips, cash netted). Store payouts: earnings only.
+  earningsKobo    BigInt       @map("earnings_kobo")
+  tipsKobo        BigInt       @default(0) @map("tips_kobo")
+  cashNettedKobo  BigInt       @default(0) @map("cash_netted_kobo")
+  bankCode        String?      @map("bank_code") @db.VarChar(10)
+  accountLast4    String?      @map("account_last4") @db.Char(4)
+  accountName     String?      @map("account_name") @db.VarChar(120)
+  status          PayoutStatus @default(pending)
+  reference       String       @db.VarChar(64)
+  recipientCode   String?      @map("recipient_code") @db.VarChar(64)
+  transferCode    String?      @map("transfer_code") @db.VarChar(64)
+  failureReason   String?      @map("failure_reason") @db.VarChar(300)
+  sentAt          DateTime?    @map("sent_at") @db.Timestamptz(3)
+  settledAt       DateTime?    @map("settled_at") @db.Timestamptz(3)
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  batch           PayoutBatch  @relation(fields: [tenantId, batchId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([reference])
+  @@index([tenantId, batchId])
+  @@index([tenantId, beneficiaryType, beneficiaryId])
+  @@map("payouts")
 }

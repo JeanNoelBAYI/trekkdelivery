@@ -65,6 +65,10 @@ export const PERMISSIONS = {
   'config.manage': 'Zones, pricing rules, fees, taxes, feature flags, settings',
   'integration.manage': 'Payment, SMS and map provider credentials',
   'audit.read': 'Read audit logs',
+
+  // Platform console (SaaS owner; only on the platform tenant)
+  'platform.tenants.manage': 'Create tenants, their first admin, suspend and reactivate them',
+  'platform.read': 'Read tenants and platform-wide health',
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -92,13 +96,15 @@ export const SYSTEM_ROLES = {
   support_agent: [...SELF, 'order.read.any', 'customer.read.any', 'courier.read.any', 'merchant.read.any', 'ticket.manage', 'refund.issue'],
   finance_agent: [...SELF, 'order.read.any', 'merchant.read.any', 'courier.read.any', 'refund.issue', 'finance.read', 'settlement.run', 'commission.manage'],
   marketing_agent: [...SELF, 'promotion.manage', 'notification.campaign.send', 'merchant.read.any'],
-  tenant_super_admin: Object.keys(PERMISSIONS) as Permission[],
+  // Everything a tenant can do; platform permissions belong to the SaaS owner only.
+  tenant_super_admin: (Object.keys(PERMISSIONS) as Permission[]).filter((p) => !p.startsWith('platform.')),
+  platform_owner: [...SELF, 'platform.tenants.manage', 'platform.read'],
 } as const satisfies Record<string, readonly Permission[]>;
 
 export type SystemRole = keyof typeof SYSTEM_ROLES;
 
 export const STAFF_ROLES: ReadonlySet<string> = new Set<SystemRole>([
-  'ops_agent', 'support_agent', 'finance_agent', 'marketing_agent', 'tenant_super_admin',
+  'ops_agent', 'support_agent', 'finance_agent', 'marketing_agent', 'tenant_super_admin', 'platform_owner',
 ]);
 
 export function permissionsForRoles(roles: readonly string[]): Set<Permission> {

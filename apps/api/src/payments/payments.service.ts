@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { orderMachine, paymentCapturePostings, refundPostings } from '@trekk/domain';
+import { compensationRefundPostings, orderMachine, paymentCapturePostings, refundPostings } from '@trekk/domain';
+import { FinanceService } from '../finance/finance.service';
 import { LedgerService } from '../ledger/ledger.service';
 import { CLOCK, type Clock } from '../common/clock';
 import { ProblemError, Problems } from '../common/problem';
@@ -28,6 +29,7 @@ export class PaymentsService {
     @Inject(PAYSTACK) private readonly paystack: PaystackGateway,
     private readonly secrets: TenantSecrets,
     private readonly ledger: LedgerService,
+    private readonly finance: FinanceService,
   ) {}
 
   /**
@@ -92,12 +94,12 @@ export class PaymentsService {
    * Records a refund of a captured payment (inside the caller's transaction): the given amount (partial, e.g. an
    * unavailable item) or, by default, everything not refunded yet. Returns null when nothing is left to refund.
    */
-  async recordRefund(tx: Tx, order: OrderRef, payment: Payment, reason: string, amountKobo?: bigint): Promise<PendingRefund | null> {
+  async recordRefund(tx: Tx, order: OrderRef, payment: Payment, reason: string, amountKobo?: bigint, afterDelivery = false): Promise<PendingRefund | null> {
     const left = await this.refundable(tx, payment);
     const amount = amountKobo === undefined ? left : (amountKobo < left ? amountKobo : left);
     if (amount <= 0n) return null;
     const r = await tx.refund.create({
-      data: { tenantId: order.tenantId, orderId: order.id, paymentId: payment.id, amountKobo: amount, reason },
+      data: { tenantId: order.tenantId, orderId: order.id, paymentId: payment.id, amountKobo: amount, reason, afterDelivery, lastAttemptAt: this.clock.now() },
     });
     return { refundId: r.id, reference: payment.reference, amountKobo: Number(amount) };
   }
@@ -115,6 +117,19 @@ export class PaymentsService {
         await this.db.inTenant((tx) => tx.refund.update({ where: { id: r.refundId }, data: { status: 'failed' } }));
       }
     }
+  }
+
+  /** Sends refunds that Paystack refused earlier again (maintenance job): up to 5 attempts, at most every 15 minutes. */
+  async retryFailedRefunds(tenantId: string, now: Date): Promise<number> {
+    const due = await this.db.inTenant((tx) => tx.refund.findMany({
+      where: { status: 'failed', attempts: { lt: 5 }, OR: [{ lastAttemptAt: null }, { lastAttemptAt: { lt: new Date(now.getTime() - 15 * 60_000) } }] },
+      include: { payment: { select: { reference: true } } }, take: 20,
+    }), tenantId);
+    if (!due.length) return 0;
+    await this.db.inTenant((tx) => tx.refund.updateMany({ where: { id: { in: due.map((r) => r.id) } }, data: { status: 'pending', attempts: { increment: 1 }, lastAttemptAt: now } }), tenantId);
+    await RequestContextStore.run({ requestId: `retry-refunds-${now.getTime()}`, tenant: { id: tenantId, slug: '', status: 'active' } } as never, () =>
+      this.sendRefunds(due.map((r) => ({ refundId: r.id, reference: r.payment.reference, amountKobo: Number(r.amountKobo) }))));
+    return due.length;
   }
 
   /** Asks Paystack for the truth about a payment and applies it (the customer's "I've paid" button). */
@@ -153,6 +168,9 @@ export class PaymentsService {
       if (!payment) outcome = 'unknown_reference';
       // Never trust the webhook body alone: confirm with the verify API (amount, currency, status).
       else outcome = await this.verifyAndApply(payment);
+    } else if (type === 'transfer.success' || type === 'transfer.failed' || type === 'transfer.reversed') {
+      // Payouts: confirmed with Paystack's transfer verify before anything changes.
+      outcome = await this.finance.applyTransferEvent(String(data['reference'] ?? ''));
     } else if (type === 'refund.processed' || type === 'refund.failed') {
       outcome = await this.applyRefundEvent(String(data['transaction_reference'] ?? ''), type === 'refund.processed', data['id'] === undefined ? null : String(data['id']));
     }
@@ -178,7 +196,8 @@ export class PaymentsService {
         await this.ledger.post(tx, {
           tenantId: order.tenantId, type: 'refund.processed', refType: 'order', refId: order.id,
           idempotencyKey: `refund.processed:${refund.id}`, currency: payment.currency, at: now,
-          memo: `Refund of ${payment.reference}`, postings: refundPostings(Number(refund.amountKobo)),
+          // Before completion the customer's prepayment is released; after it, the refund is a platform expense.
+          memo: `Refund of ${payment.reference}`, postings: refund.afterDelivery ? compensationRefundPostings(Number(refund.amountKobo)) : refundPostings(Number(refund.amountKobo)),
         });
       }
       if (processed && order.status === 'REFUND_PENDING') await transition(tx, order, 'refund_completed', 'psp', { at: now });

@@ -99,8 +99,13 @@ describe('permission catalogue', () => {
     const c = permissionsForRoles(['customer']);
     for (const p of ['refund.issue', 'config.manage', 'order.read.any', 'customer.read.any'] as const) expect(c.has(p)).toBe(false);
   });
-  it('super admin has everything, and unknown roles grant nothing', () => {
-    expect(permissionsForRoles(['tenant_super_admin']).size).toBe(Object.keys(PERMISSIONS).length);
+  it('tenant super admin has every tenant permission but none of the platform ones; unknown roles grant nothing', () => {
+    const all = Object.keys(PERMISSIONS);
+    const tenantPerms = all.filter((k) => !k.startsWith('platform.'));
+    expect(permissionsForRoles(['tenant_super_admin']).size).toBe(tenantPerms.length);
+    expect([...permissionsForRoles(['tenant_super_admin'])].some((p) => p.startsWith('platform.'))).toBe(false);
+    expect([...permissionsForRoles(['platform_owner'])].filter((p) => p.startsWith('platform.')).sort()).toEqual(['platform.read', 'platform.tenants.manage']);
+    expect(STAFF_ROLES.has('platform_owner')).toBe(true);
     expect(permissionsForRoles(['root', 'admin']).size).toBe(0);
     expect(STAFF_ROLES.has('customer')).toBe(false);
   });

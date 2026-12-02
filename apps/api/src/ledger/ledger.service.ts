@@ -8,7 +8,7 @@ export interface PostInput {
   tenantId: string;
   type: string;
   /** What the money event is about: an order, or a courier (cash handed in). */
-  refType: 'order' | 'courier';
+  refType: 'order' | 'courier' | 'merchant';
   refId: string;
   /** Unique per money event (e.g. `payment.captured:<paymentId>`), so retries and races post once. */
   idempotencyKey: string;

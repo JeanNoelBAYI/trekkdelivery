@@ -38,6 +38,15 @@ export interface PaystackGateway {
 
 export const PAYSTACK = Symbol('PAYSTACK');
 
+/** Payouts from the tenant's Paystack balance to Nigerian bank accounts (NUBAN). */
+export interface TransferGateway {
+  createRecipient(secretKey: string, r: { name: string; accountNumber: string; bankCode: string }): Promise<{ recipientCode: string }>;
+  transfer(secretKey: string, t: { amountKobo: number; recipientCode: string; reference: string; reason: string }): Promise<{ transferCode: string; status: string }>;
+  /** status: success, failed, reversed, pending, processing, otp, received… */
+  verifyTransfer(secretKey: string, reference: string): Promise<{ status: string; amountKobo: number; reason: string | null }>;
+}
+export const PAYSTACK_TRANSFERS = Symbol('PAYSTACK_TRANSFERS');
+
 export const paymentProviderDown = (detail?: string) =>
   new ProblemError(502, 'PAYMENT_PROVIDER_UNAVAILABLE', 'The payment provider did not answer', detail);
 
@@ -53,7 +62,7 @@ type FetchFn = (url: string, init: { method: string; headers: Record<string, str
 
 interface Envelope<T> { status: boolean; message?: string; data?: T }
 
-export class HttpPaystack implements PaystackGateway {
+export class HttpPaystack implements PaystackGateway, TransferGateway {
   constructor(
     private readonly fetchFn: FetchFn = fetch as unknown as FetchFn,
     private readonly base = 'https://api.paystack.co',
@@ -97,6 +106,23 @@ export class HttpPaystack implements PaystackGateway {
       status: d.status, amountKobo: d.amount, currency: d.currency, reference: d.reference, channel: d.channel ?? null,
       paidAt: d.paid_at ?? null, id: d.id === undefined ? null : String(d.id), gatewayResponse: d.gateway_response ?? null,
     };
+  }
+
+  async createRecipient(secretKey: string, r: { name: string; accountNumber: string; bankCode: string }) {
+    const d = await this.call<{ recipient_code: string }>(secretKey, 'POST', '/transferrecipient',
+      { type: 'nuban', name: r.name, account_number: r.accountNumber, bank_code: r.bankCode, currency: 'NGN' });
+    return { recipientCode: d.recipient_code };
+  }
+
+  async transfer(secretKey: string, t: { amountKobo: number; recipientCode: string; reference: string; reason: string }) {
+    const d = await this.call<{ transfer_code: string; status: string }>(secretKey, 'POST', '/transfer',
+      { source: 'balance', amount: t.amountKobo, recipient: t.recipientCode, reference: t.reference, reason: t.reason.slice(0, 100) });
+    return { transferCode: d.transfer_code, status: d.status };
+  }
+
+  async verifyTransfer(secretKey: string, reference: string) {
+    const d = await this.call<{ status: string; amount: number; reason?: string | null }>(secretKey, 'GET', `/transfer/verify/${encodeURIComponent(reference)}`);
+    return { status: d.status, amountKobo: d.amount, reason: d.reason ?? null };
   }
 
   async refund(secretKey: string, reference: string, amountKobo: number): Promise<RefundStarted> {

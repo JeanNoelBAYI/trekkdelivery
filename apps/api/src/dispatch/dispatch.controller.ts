@@ -11,6 +11,7 @@ import {
 } from './couriers.contracts';
 import { CouriersService } from './couriers.service';
 import { DispatchService } from './dispatch.service';
+import { OpsService } from '../ops/ops.service';
 
 const uuid = () => new ParseUUIDPipe();
 const COURIER_ERRORS = ['NOT_A_COURIER'] as const;
@@ -161,14 +162,15 @@ export class DispatchTimer implements OnModuleInit, OnModuleDestroy {
   private timer: NodeJS.Timeout | null = null;
   private running = false;
 
-  constructor(@Inject(ENV) private readonly env: Env, private readonly dispatch: DispatchService) {}
+  constructor(@Inject(ENV) private readonly env: Env, private readonly dispatch: DispatchService, private readonly ops: OpsService) {}
 
   onModuleInit() {
     if (!this.env.DISPATCH_TICK_MS) return;
     this.timer = setInterval(() => {
       if (this.running) return;
       this.running = true;
-      this.dispatch.tick().catch((e) => this.log.error((e as Error).message)).finally(() => { this.running = false; });
+      // Dispatch every tick; maintenance (unpaid orders, refund retries) at most once a minute.
+      this.dispatch.tick().then(() => this.ops.maintenance()).catch((e) => this.log.error((e as Error).message)).finally(() => { this.running = false; });
     }, this.env.DISPATCH_TICK_MS);
   }
 

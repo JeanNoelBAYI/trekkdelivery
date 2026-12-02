@@ -8,7 +8,7 @@ import { PERMISSIONS, SYSTEM_ROLES } from '../src/identity/permissions';
 const NAMES: Record<string, string> = {
   customer: 'Customer', courier: 'Courier', merchant_owner: 'Merchant owner', merchant_staff: 'Merchant staff',
   ops_agent: 'Operations agent', support_agent: 'Support agent', finance_agent: 'Finance agent',
-  marketing_agent: 'Marketing agent', tenant_super_admin: 'Super admin',
+  marketing_agent: 'Marketing agent', tenant_super_admin: 'Super admin', platform_owner: 'Platform owner',
 };
 const q = (s: string) => `'${s.replace(/'/g, "''")}'`;
 const scope = (k: string) => (k.startsWith('merchant_') ? 'merchant' : 'tenant');

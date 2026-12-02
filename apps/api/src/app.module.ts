@@ -32,11 +32,15 @@ import { EstimateRouting, ROUTING, type RoutingProvider } from './routing/routin
 import { AdminOrdersController, MerchantOrdersController, OrdersController, WebhooksController } from './orders/orders.controller';
 import { OrdersService } from './orders/orders.service';
 import { PaymentsService } from './payments/payments.service';
-import { HttpPaystack, PAYSTACK, type PaystackGateway } from './payments/paystack';
+import { HttpPaystack, PAYSTACK, PAYSTACK_TRANSFERS, type PaystackGateway, type TransferGateway } from './payments/paystack';
 import { TenantSecrets } from './payments/tenant-secrets';
 import { AdminDispatchController, CourierController, DispatchTimer } from './dispatch/dispatch.controller';
 import { CouriersService } from './dispatch/couriers.service';
 import { DispatchService } from './dispatch/dispatch.service';
+import { FinanceService } from './finance/finance.service';
+import { BrandingController, FinanceController, OpsController, PlatformController } from './ops/ops.controller';
+import { OpsService } from './ops/ops.service';
+import { PlatformService } from './platform/platform.service';
 import { AdminCommissionController, PortalController } from './merchant-portal/portal.controller';
 import { PortalService } from './merchant-portal/portal.service';
 import { PrivacyController, ReviewsController, SupportController } from './engagement/engagement.controller';
@@ -64,6 +68,7 @@ export interface Adapters {
   routing?: RoutingProvider;
   /** Paystack HTTP client. Tests pass a fake. */
   paystack?: PaystackGateway;
+  transfers?: TransferGateway;
   /** Extra controllers (tests use this to mount probe routes). */
   extraControllers?: Array<new (...args: never[]) => unknown>;
   extraProviders?: Provider[];
@@ -81,7 +86,7 @@ export class AppModule implements NestModule {
         DiscoveryController, MerchantPortalController, AdminMerchantsController,
         CartController, AdminPricingController, AdminPromotionsController,
         OrdersController, MerchantOrdersController, AdminOrdersController, WebhooksController, AdminLedgerController,
-        ReviewsController, SupportController, PrivacyController, CourierController, AdminDispatchController, PortalController, AdminCommissionController,
+        ReviewsController, SupportController, PrivacyController, CourierController, AdminDispatchController, PortalController, AdminCommissionController, OpsController, FinanceController, BrandingController, PlatformController,
         ...(a.extraControllers ?? []),
       ],
       providers: [
@@ -98,11 +103,12 @@ export class AppModule implements NestModule {
         { provide: CLOCK, useValue: a.clock ?? systemClock },
         { provide: ROUTING, useValue: a.routing ?? new EstimateRouting() },
         { provide: PAYSTACK, useValue: a.paystack ?? new HttpPaystack() },
+        { provide: PAYSTACK_TRANSFERS, useValue: a.transfers ?? new HttpPaystack() },
         PricingService,
         CartService,
         TenantSecrets,
         LedgerService,
-        EngagementService, CouriersService, DispatchService, DispatchTimer, PortalService,
+        EngagementService, CouriersService, DispatchService, DispatchTimer, PortalService, OpsService, FinanceService, PlatformService,
         PaymentsService,
         OrdersService,
         GeoService,

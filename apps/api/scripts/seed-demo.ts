@@ -77,6 +77,7 @@ async function main() {
     await seedGeoAndStores(db, tenantId);
     await seedPricingAndPromos(db, tenantId);
     await seedCourier(db, tenantId);
+    await seedPlatformOwner(db, passwordHash);
     await db.query('COMMIT');
   } catch (e) {
     await db.query('ROLLBACK');
@@ -285,6 +286,19 @@ async function seedCourier(db: pg.Client, tenantId: string) {
      ON CONFLICT (id) DO UPDATE SET status = 'approved', online = false, online_since = NULL`,
     [courierId, tenantId, USERS[1]!.id, CITY_ID, keyedHash(pepper, 'nin', tenantId, '00000000002'), box.seal('0000000002', `courier-bank:${courierId}`)]);
   await db.query(`INSERT INTO dispatch_settings (tenant_id) VALUES ($1) ON CONFLICT (tenant_id) DO NOTHING`, [tenantId]);
+}
+
+/** Platform console login (SaaS owner) on the platform tenant created by migration 20261209000000. */
+async function seedPlatformOwner(db: pg.Client, passwordHash: string) {
+  const platform = '00000000-0000-4000-8000-0000000000f0';
+  const id = '0d3e0000-0000-4000-8000-0000000000ff';
+  await db.query(`SELECT set_config('app.tenant_id', $1, true)`, [platform]);
+  await db.query(
+    `INSERT INTO users (id, tenant_id, email, password_hash, display_name, status) VALUES ($1, $2, 'owner@platform.trekk.test', $3, 'Platform Owner', 'active')
+     ON CONFLICT (id) DO UPDATE SET password_hash = EXCLUDED.password_hash`, [id, platform, passwordHash]);
+  await db.query(
+    `INSERT INTO role_assignments (tenant_id, user_id, role_id) SELECT $1, $2, r.id FROM roles r WHERE r.tenant_id IS NULL AND r.key = 'platform_owner' ON CONFLICT DO NOTHING`,
+    [platform, id]);
 }
 
 main().catch((e: unknown) => {
