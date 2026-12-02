@@ -10,7 +10,8 @@
  */
 import { hash } from '@node-rs/argon2';
 import pg from 'pg';
-import { passwordProblem } from '../src/identity/crypto';
+import { CryptoBox } from '../src/common/crypto-box';
+import { keyedHash, passwordProblem } from '../src/identity/crypto';
 
 if (process.env.NODE_ENV === 'production') {
   console.error('Refusing to seed demo data in production.');
@@ -74,6 +75,7 @@ async function main() {
     }
     await seedGeoAndStores(db, tenantId);
     await seedPricingAndPromos(db, tenantId);
+    await seedCourier(db, tenantId);
     await db.query('COMMIT');
   } catch (e) {
     await db.query('ROLLBACK');
@@ -88,6 +90,7 @@ async function main() {
     'sign in with': u.phone ? `${u.phone} + SMS code (printed in the API log)` : `${u.email} + password`,
   })));
   console.log(`Staff password: ${PASSWORD} (override with DEMO_PASSWORD). Staff get their staff powers after setting up an authenticator app.\n`);
+  console.log('Courier: Tunde (motorbike, approved). Dispatch: 30 s offers, 5 km radius, ₦20,000 cash float, courier pay ₦500 + ₦100/km (min ₦600).');
   console.log('Zones: Lekki Phase 1, Victoria Island, Ikoyi (approximate demo shapes). Stores: one per category, all approved.');
   console.log('Pricing: ₦500 + ₦100/km (₦500 to ₦3,000), 5% service fee, ₦200 small-order fee under ₦3,000, 7.5% VAT on fees, 1.2× weekday lunch surge in Lekki.');
   console.log('Promo codes: WELCOME10, FREEDELIVERY, MAMAPUT500.');
@@ -266,6 +269,21 @@ async function seedPricingAndPromos(db: pg.Client, tenantId: string) {
        ON CONFLICT (tenant_id, code) DO UPDATE SET active = true, name = EXCLUDED.name`,
       [tenantId, p.code, p.name, p.type, p.percent, p.amount, p.max, p.min, p.funding, p.funding === 'split' ? 5000 : null, p.merchant, p.perUser]);
   }
+}
+
+/** Tunde Courier: an approved motorbike courier in Lagos (sandbox identity check), offline until he goes online in the app. */
+async function seedCourier(db: pg.Client, tenantId: string) {
+  const courierId = id(0xc01);
+  const pepper = process.env.HASH_PEPPER ?? '';
+  const box = new CryptoBox(process.env.DATA_ENCRYPTION_KEY ?? '');
+  await db.query(
+    `INSERT INTO couriers (id, tenant_id, user_id, city_id, status, full_name, vehicle_type, plate_number, nin_last4, nin_hash, kyc_status, kyc_provider,
+       kyc_reference, kyc_checked_at, bank_code, bank_account_sealed, bank_account_last4, bank_account_name, approved_at)
+     VALUES ($1, $2, $3, $4, 'approved', 'Tunde Courier', 'motorbike', 'LND-482-KJ', '0002', $5, 'verified', 'sandbox', 'sandbox-demo', now(),
+       '058', $6, '0002', 'Tunde Courier', now())
+     ON CONFLICT (id) DO UPDATE SET status = 'approved', online = false, online_since = NULL`,
+    [courierId, tenantId, USERS[1]!.id, CITY_ID, keyedHash(pepper, 'nin', tenantId, '00000000002'), box.seal('0000000002', `courier-bank:${courierId}`)]);
+  await db.query(`INSERT INTO dispatch_settings (tenant_id) VALUES ($1) ON CONFLICT (tenant_id) DO NOTHING`, [tenantId]);
 }
 
 main().catch((e: unknown) => {

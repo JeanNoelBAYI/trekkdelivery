@@ -34,6 +34,9 @@ import { OrdersService } from './orders/orders.service';
 import { PaymentsService } from './payments/payments.service';
 import { HttpPaystack, PAYSTACK, type PaystackGateway } from './payments/paystack';
 import { TenantSecrets } from './payments/tenant-secrets';
+import { AdminDispatchController, CourierController, DispatchTimer } from './dispatch/dispatch.controller';
+import { CouriersService } from './dispatch/couriers.service';
+import { DispatchService } from './dispatch/dispatch.service';
 import { PrivacyController, ReviewsController, SupportController } from './engagement/engagement.controller';
 import { EngagementService } from './engagement/engagement.service';
 import { AdminLedgerController } from './ledger/ledger.controller';
@@ -76,7 +79,7 @@ export class AppModule implements NestModule {
         DiscoveryController, MerchantPortalController, AdminMerchantsController,
         CartController, AdminPricingController, AdminPromotionsController,
         OrdersController, MerchantOrdersController, AdminOrdersController, WebhooksController, AdminLedgerController,
-        ReviewsController, SupportController, PrivacyController,
+        ReviewsController, SupportController, PrivacyController, CourierController, AdminDispatchController,
         ...(a.extraControllers ?? []),
       ],
       providers: [
@@ -97,7 +100,7 @@ export class AppModule implements NestModule {
         CartService,
         TenantSecrets,
         LedgerService,
-        EngagementService,
+        EngagementService, CouriersService, DispatchService, DispatchTimer,
         PaymentsService,
         OrdersService,
         GeoService,

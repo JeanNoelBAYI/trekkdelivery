@@ -165,6 +165,593 @@
         }
       }
     },
+    "/admin/couriers": {
+      "get": {
+        "operationId": "adminListCouriers",
+        "summary": "Couriers and applications",
+        "tags": [
+          "Admin: couriers"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "applied",
+                "approved",
+                "rejected",
+                "suspended"
+              ]
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "courier.read.any",
+        "x-permission-description": "Read courier profiles and performance",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCourierList"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/couriers/{id}/cash-remittances": {
+      "post": {
+        "operationId": "adminRecordCashRemittance",
+        "summary": "Record cash a courier handed in",
+        "tags": [
+          "Admin: couriers"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "settlement.run",
+        "x-permission-description": "Approve merchant settlements and courier payouts",
+        "x-error-codes": [
+          "REMITTANCE_EXCEEDS_CASH",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashRemittanceInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourierProfile"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/couriers/{id}/status": {
+      "post": {
+        "operationId": "adminDecideCourier",
+        "summary": "Approve, reject or suspend a courier",
+        "tags": [
+          "Admin: couriers"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "courier.approve",
+        "x-permission-description": "Approve, reject, suspend and reactivate couriers",
+        "x-error-codes": [
+          "KYC_NOT_VERIFIED",
+          "COURIER_STATUS_INVALID",
+          "COURIER_HAS_ACTIVE_JOB",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourierDecisionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourierProfile"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/dispatch/deliveries/{id}/assign": {
+      "post": {
+        "operationId": "adminAssignCourier",
+        "summary": "Assign a courier by hand",
+        "tags": [
+          "Admin: dispatch"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "dispatch.assign",
+        "x-permission-description": "Manually assign or reassign couriers",
+        "x-error-codes": [
+          "DELIVERY_NOT_PENDING",
+          "COURIER_NOT_APPROVED",
+          "COURIER_HAS_ACTIVE_JOB",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualAssignInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnassignedDeliveries"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/dispatch/settings": {
+      "get": {
+        "operationId": "adminGetDispatchSettings",
+        "summary": "Offer timeout, search radius, cash float cap, courier pay, commission",
+        "tags": [
+          "Admin: dispatch"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "config.manage",
+        "x-permission-description": "Zones, pricing rules, fees, taxes, feature flags, settings",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispatchSettings"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "adminPutDispatchSettings",
+        "summary": "Change dispatch and courier pay settings",
+        "tags": [
+          "Admin: dispatch"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "config.manage",
+        "x-permission-description": "Zones, pricing rules, fees, taxes, feature flags, settings",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DispatchSettingsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispatchSettings"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/dispatch/unassigned": {
+      "get": {
+        "operationId": "adminUnassignedDeliveries",
+        "summary": "Jobs waiting for a courier",
+        "tags": [
+          "Admin: dispatch"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "ops.live.read",
+        "x-permission-description": "Live operations map and queues",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnassignedDeliveries"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/integrations/paystack": {
       "put": {
         "operationId": "adminPutPaystackKeys",
@@ -3355,6 +3942,819 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Quote"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/courier/application": {
+      "post": {
+        "operationId": "applyAsCourier",
+        "summary": "Apply to deliver",
+        "description": "Runs the identity check (sandbox in development). Ops approves verified applicants; the courier role is granted then.",
+        "tags": [
+          "Courier"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "me.update",
+        "x-permission-description": "Update own profile, addresses and devices",
+        "x-error-codes": [
+          "ALREADY_APPLIED",
+          "NIN_IN_USE",
+          "KYC_UNAVAILABLE",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourierApplicationInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourierProfile"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/courier/availability": {
+      "put": {
+        "operationId": "setCourierAvailability",
+        "summary": "Go online or offline",
+        "description": "Online needs an approved account and your location. Offline is refused during a job and declines a live offer.",
+        "tags": [
+          "Courier"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "courier.availability.own",
+        "x-permission-description": "Go online or offline, choose zones",
+        "x-error-codes": [
+          "COURIER_NOT_APPROVED",
+          "COURIER_HAS_ACTIVE_JOB",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvailabilityInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourierProfile"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/courier/earnings": {
+      "get": {
+        "operationId": "getMyEarnings",
+        "summary": "Today, last 7 days, unpaid balance and cash held",
+        "tags": [
+          "Courier"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "courier.earnings.read.own",
+        "x-permission-description": "Read own earnings, wallet and payouts",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourierEarnings"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/courier/jobs": {
+      "get": {
+        "operationId": "listMyJobs",
+        "summary": "My jobs in progress",
+        "tags": [
+          "Courier"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "delivery.transition.own",
+        "x-permission-description": "Advance own deliveries (arrived, picked up, delivered)",
+        "x-error-codes": [
+          "NOT_A_COURIER",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourierJobList"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/courier/jobs/{id}": {
+      "get": {
+        "operationId": "getMyJob",
+        "summary": "One of my jobs",
+        "tags": [
+          "Courier"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "delivery.transition.own",
+        "x-permission-description": "Advance own deliveries (arrived, picked up, delivered)",
+        "x-error-codes": [
+          "NOT_A_COURIER",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourierJob"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/courier/jobs/{id}/steps": {
+      "post": {
+        "operationId": "stepMyJob",
+        "summary": "Arrived, picked up (store code), arrived, delivered (customer code), failed, or release",
+        "tags": [
+          "Courier"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "delivery.transition.own",
+        "x-permission-description": "Advance own deliveries (arrived, picked up, delivered)",
+        "x-error-codes": [
+          "DELIVERY_INVALID_TRANSITION",
+          "PICKUP_CODE_INVALID",
+          "DROPOFF_CODE_INVALID",
+          "DELIVERY_CONFLICT",
+          "NOT_A_COURIER",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobStepInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStepResult"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/courier/location": {
+      "post": {
+        "operationId": "sendCourierLocation",
+        "summary": "Send a batch of GPS points",
+        "tags": [
+          "Courier"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "courier.location.own",
+        "x-permission-description": "Send GPS updates",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocationBatchInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationAck"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/courier/me": {
+      "get": {
+        "operationId": "getCourierProfile",
+        "summary": "My courier profile and application status",
+        "tags": [
+          "Courier"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "me.read",
+        "x-permission-description": "Read own profile",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourierProfile"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/courier/offers/current": {
+      "get": {
+        "operationId": "getCurrentOffer",
+        "summary": "The job offered to me right now, if any",
+        "tags": [
+          "Courier"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "delivery.offer.respond.own",
+        "x-permission-description": "Accept or decline delivery offers",
+        "x-error-codes": [
+          "NOT_A_COURIER",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentOffer"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/courier/offers/{id}/response": {
+      "post": {
+        "operationId": "respondToOffer",
+        "summary": "Accept or decline an offer",
+        "description": "Accept is atomic: the first valid accept wins; a late or second accept gets OFFER_EXPIRED.",
+        "tags": [
+          "Courier"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "delivery.offer.respond.own",
+        "x-permission-description": "Accept or decline delivery offers",
+        "x-error-codes": [
+          "OFFER_EXPIRED",
+          "COURIER_HAS_ACTIVE_JOB",
+          "NOT_A_COURIER",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferResponseInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferResult"
                 }
               }
             }
@@ -7334,6 +8734,35 @@
         ],
         "additionalProperties": false
       },
+      "AdminCourierList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CourierProfile"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "AdminCourierQuery": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "applied",
+              "approved",
+              "rejected",
+              "suspended"
+            ]
+          }
+        }
+      },
       "AdminMerchant": {
         "type": "object",
         "properties": {
@@ -7465,6 +8894,37 @@
         },
         "required": [
           "code"
+        ]
+      },
+      "AvailabilityInput": {
+        "type": "object",
+        "properties": {
+          "online": {
+            "type": "boolean"
+          },
+          "location": {
+            "description": "Required to go online",
+            "type": "object",
+            "properties": {
+              "lat": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "lng": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              }
+            },
+            "required": [
+              "lat",
+              "lng"
+            ]
+          }
+        },
+        "required": [
+          "online"
         ]
       },
       "BranchCatalog": {
@@ -8077,6 +9537,33 @@
         ],
         "additionalProperties": false
       },
+      "CashRemittanceInput": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000000000,
+            "description": "Minor units in the tenant currency (kobo for NGN)"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "bank_transfer",
+              "cash_office",
+              "pos"
+            ]
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "amount",
+          "method"
+        ]
+      },
       "CatalogProduct": {
         "type": "object",
         "properties": {
@@ -8287,6 +9774,527 @@
         },
         "required": [
           "data"
+        ],
+        "additionalProperties": false
+      },
+      "CourierApplicationInput": {
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120,
+            "description": "As on the ID"
+          },
+          "cityId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "vehicleType": {
+            "type": "string",
+            "enum": [
+              "bicycle",
+              "motorbike",
+              "car",
+              "van"
+            ]
+          },
+          "plateNumber": {
+            "description": "Required for motorbikes, cars and vans",
+            "type": "string",
+            "pattern": "^[A-Z0-9-]{4,12}$"
+          },
+          "nin": {
+            "type": "string",
+            "pattern": "^\\d{11}$",
+            "description": "National Identification Number (11 digits). Only the last 4 digits are kept"
+          },
+          "bankCode": {
+            "type": "string",
+            "pattern": "^\\d{3,6}$",
+            "description": "CBN bank code, e.g. 058"
+          },
+          "accountNumber": {
+            "type": "string",
+            "pattern": "^\\d{10}$",
+            "description": "NUBAN"
+          },
+          "accountName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "fullName",
+          "cityId",
+          "vehicleType",
+          "nin",
+          "bankCode",
+          "accountNumber",
+          "accountName"
+        ]
+      },
+      "CourierDecisionInput": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "rejected",
+              "suspended"
+            ]
+          },
+          "reason": {
+            "description": "Required to reject or suspend",
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "CourierEarnings": {
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "object",
+            "properties": {
+              "jobs": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "earnings": {
+                "$ref": "#/components/schemas/Money"
+              },
+              "tips": {
+                "$ref": "#/components/schemas/Money"
+              }
+            },
+            "required": [
+              "jobs",
+              "earnings",
+              "tips"
+            ],
+            "additionalProperties": false
+          },
+          "last7Days": {
+            "type": "object",
+            "properties": {
+              "jobs": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "earnings": {
+                "$ref": "#/components/schemas/Money"
+              },
+              "tips": {
+                "$ref": "#/components/schemas/Money"
+              }
+            },
+            "required": [
+              "jobs",
+              "earnings",
+              "tips"
+            ],
+            "additionalProperties": false
+          },
+          "balance": {
+            "description": "Earnings and tips not yet paid out",
+            "$ref": "#/components/schemas/Money"
+          },
+          "cashHeld": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "recent": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "orderNumber": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "deliveredAt": {
+                  "type": "string",
+                  "description": "ISO-8601 UTC"
+                },
+                "earning": {
+                  "$ref": "#/components/schemas/Money"
+                },
+                "tip": {
+                  "$ref": "#/components/schemas/Money"
+                },
+                "cashCollected": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Money"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "orderNumber",
+                "deliveredAt",
+                "earning",
+                "tip",
+                "cashCollected"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "today",
+          "last7Days",
+          "balance",
+          "cashHeld",
+          "recent"
+        ],
+        "additionalProperties": false
+      },
+      "CourierJob": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "COURIER_ASSIGNMENT_PENDING",
+              "COURIER_ASSIGNED",
+              "COURIER_ARRIVED_AT_PICKUP",
+              "ORDER_PICKED_UP",
+              "IN_TRANSIT",
+              "COURIER_ARRIVED_AT_DESTINATION",
+              "DELIVERED",
+              "DELIVERY_FAILED",
+              "RETURNING_TO_MERCHANT",
+              "RETURNED",
+              "CANCELLED"
+            ]
+          },
+          "orderNumber": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "orderStatus": {
+            "type": "string"
+          },
+          "pickup": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string"
+              },
+              "lat": {
+                "type": "number"
+              },
+              "lng": {
+                "type": "number"
+              },
+              "phone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "address",
+              "lat",
+              "lng",
+              "phone"
+            ],
+            "additionalProperties": false
+          },
+          "dropoff": {
+            "type": "object",
+            "properties": {
+              "area": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "landmark": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "instructions": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lat": {
+                "type": "number"
+              },
+              "lng": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "area",
+              "address",
+              "landmark",
+              "instructions",
+              "lat",
+              "lng"
+            ],
+            "additionalProperties": false,
+            "description": "Before accepting: area and an approximate point only"
+          },
+          "distanceM": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Store to customer by road"
+          },
+          "earning": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "tip": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "collectCash": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cash to collect from the customer (cash on delivery)"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "assignedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "ISO-8601 UTC"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pickedUpAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "ISO-8601 UTC"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deliveredAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "ISO-8601 UTC"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "orderNumber",
+          "orderStatus",
+          "pickup",
+          "dropoff",
+          "distanceM",
+          "earning",
+          "tip",
+          "collectCash",
+          "items",
+          "assignedAt",
+          "pickedUpAt",
+          "deliveredAt"
+        ],
+        "additionalProperties": false
+      },
+      "CourierJobList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CourierJob"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "CourierProfile": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "applied",
+              "approved",
+              "rejected",
+              "suspended"
+            ]
+          },
+          "kycStatus": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "verified",
+              "failed"
+            ]
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "city": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "vehicleType": {
+            "type": "string",
+            "enum": [
+              "bicycle",
+              "motorbike",
+              "car",
+              "van"
+            ]
+          },
+          "plateNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ninLast4": {
+            "type": "string"
+          },
+          "bank": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "accountLast4": {
+                "type": "string"
+              },
+              "accountName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "accountLast4",
+              "accountName"
+            ],
+            "additionalProperties": false
+          },
+          "online": {
+            "type": "boolean"
+          },
+          "lastLocationAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "ISO-8601 UTC"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decisionReason": {
+            "description": "Why the application was rejected or the account suspended",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cashHeld": {
+            "description": "Cash on delivery money you are holding",
+            "$ref": "#/components/schemas/Money"
+          },
+          "cashFloatCap": {
+            "description": "The most cash you may hold; above it you get no cash orders until you hand some in",
+            "$ref": "#/components/schemas/Money"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "ISO-8601 UTC"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "kycStatus",
+          "fullName",
+          "city",
+          "vehicleType",
+          "plateNumber",
+          "ninLast4",
+          "bank",
+          "online",
+          "lastLocationAt",
+          "decisionReason",
+          "cashHeld",
+          "cashFloatCap",
+          "createdAt"
         ],
         "additionalProperties": false
       },
@@ -8889,6 +10897,61 @@
           "area"
         ]
       },
+      "CurrentOffer": {
+        "type": "object",
+        "properties": {
+          "offer": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "expiresAt": {
+                    "type": "string",
+                    "description": "ISO-8601 UTC"
+                  },
+                  "secondsLeft": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "distanceToPickupM": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "etaToPickupMin": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "job": {
+                    "$ref": "#/components/schemas/CourierJob"
+                  }
+                },
+                "required": [
+                  "id",
+                  "expiresAt",
+                  "secondsLeft",
+                  "distanceToPickupM",
+                  "etaToPickupMin",
+                  "job"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "offer"
+        ],
+        "additionalProperties": false
+      },
       "DataExport": {
         "type": "object",
         "properties": {
@@ -9073,6 +11136,160 @@
           "lng"
         ]
       },
+      "DispatchSettings": {
+        "type": "object",
+        "properties": {
+          "offerTimeoutS": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "baseRadiusM": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "maxActiveJobs": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "locationFreshS": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "alertAfterOffers": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "cashFloatCap": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "courierBase": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "courierPerKm": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "courierPerMinute": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "courierMinimum": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "commissionBps": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "commissionVatBps": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "offerTimeoutS",
+          "baseRadiusM",
+          "maxActiveJobs",
+          "locationFreshS",
+          "alertAfterOffers",
+          "cashFloatCap",
+          "courierBase",
+          "courierPerKm",
+          "courierPerMinute",
+          "courierMinimum",
+          "commissionBps",
+          "commissionVatBps"
+        ],
+        "additionalProperties": false
+      },
+      "DispatchSettingsInput": {
+        "type": "object",
+        "properties": {
+          "offerTimeoutS": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 300
+          },
+          "baseRadiusM": {
+            "type": "integer",
+            "minimum": 500,
+            "maximum": 50000
+          },
+          "maxActiveJobs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "locationFreshS": {
+            "type": "integer",
+            "minimum": 15,
+            "maximum": 900
+          },
+          "alertAfterOffers": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cashFloatCap": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000000000,
+            "description": "Minor units in the tenant currency (kobo for NGN)"
+          },
+          "courierBase": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000000000,
+            "description": "Minor units in the tenant currency (kobo for NGN)"
+          },
+          "courierPerKm": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000000000,
+            "description": "Minor units in the tenant currency (kobo for NGN)"
+          },
+          "courierPerMinute": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000000000,
+            "description": "Minor units in the tenant currency (kobo for NGN)"
+          },
+          "courierMinimum": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000000000,
+            "description": "Minor units in the tenant currency (kobo for NGN)"
+          },
+          "commissionBps": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "commissionVatBps": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          }
+        },
+        "required": [
+          "offerTimeoutS",
+          "baseRadiusM",
+          "maxActiveJobs",
+          "locationFreshS",
+          "alertAfterOffers",
+          "cashFloatCap",
+          "courierBase",
+          "courierPerKm",
+          "courierPerMinute",
+          "courierMinimum",
+          "commissionBps",
+          "commissionVatBps"
+        ]
+      },
       "Health": {
         "type": "object",
         "properties": {
@@ -9131,6 +11348,127 @@
           "qty"
         ],
         "additionalProperties": false
+      },
+      "JobStepInput": {
+        "type": "object",
+        "properties": {
+          "step": {
+            "type": "string",
+            "enum": [
+              "arrived_pickup",
+              "picked_up",
+              "arrived_dropoff",
+              "delivered",
+              "failed",
+              "release"
+            ]
+          },
+          "code": {
+            "description": "picked_up: the store's order code; delivered: the customer's code",
+            "type": "string",
+            "pattern": "^\\d{4}$"
+          },
+          "reason": {
+            "description": "failed and release: what happened",
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "step"
+        ]
+      },
+      "JobStepResult": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/CourierJob"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "released": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "released"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "LocationAck": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "online": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accepted",
+          "online"
+        ],
+        "additionalProperties": false
+      },
+      "LocationBatchInput": {
+        "type": "object",
+        "properties": {
+          "points": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "lat": {
+                  "type": "number",
+                  "minimum": -90,
+                  "maximum": 90
+                },
+                "lng": {
+                  "type": "number",
+                  "minimum": -180,
+                  "maximum": 180
+                },
+                "accuracyM": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 10000
+                },
+                "heading": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 360
+                },
+                "speedKmh": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 300
+                },
+                "at": {
+                  "type": "string",
+                  "description": "ISO-8601 UTC"
+                }
+              },
+              "required": [
+                "lat",
+                "lng",
+                "at"
+              ]
+            },
+            "description": "Oldest first. Batched by the app (every 4 s on a job, 15 s when idle)"
+          }
+        },
+        "required": [
+          "points"
+        ]
       },
       "LoginBody": {
         "type": "object",
@@ -9399,6 +11737,25 @@
           "optionGroupIds"
         ],
         "additionalProperties": false
+      },
+      "ManualAssignInput": {
+        "type": "object",
+        "properties": {
+          "courierId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "courierId",
+          "reason"
+        ]
       },
       "MerchantCard": {
         "type": "object",
@@ -10010,6 +12367,37 @@
         ],
         "additionalProperties": false
       },
+      "OfferResponseInput": {
+        "type": "object",
+        "properties": {
+          "accept": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accept"
+        ]
+      },
+      "OfferResult": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/CourierJob"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "declined": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "declined"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
       "OpenApiDocument": {
         "type": "object",
         "propertyNames": {
@@ -10350,6 +12738,116 @@
               }
             ]
           },
+          "courierJob": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "COURIER_ASSIGNMENT_PENDING",
+                      "COURIER_ASSIGNED",
+                      "COURIER_ARRIVED_AT_PICKUP",
+                      "ORDER_PICKED_UP",
+                      "IN_TRANSIT",
+                      "COURIER_ARRIVED_AT_DESTINATION",
+                      "DELIVERED",
+                      "DELIVERY_FAILED",
+                      "RETURNING_TO_MERCHANT",
+                      "RETURNED",
+                      "CANCELLED"
+                    ]
+                  },
+                  "courier": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "firstName": {
+                            "type": "string"
+                          },
+                          "vehicleType": {
+                            "type": "string"
+                          },
+                          "plateNumber": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "firstName",
+                          "vehicleType",
+                          "plateNumber"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "location": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "lat": {
+                            "type": "number"
+                          },
+                          "lng": {
+                            "type": "number"
+                          },
+                          "at": {
+                            "type": "string",
+                            "description": "ISO-8601 UTC"
+                          }
+                        },
+                        "required": [
+                          "lat",
+                          "lng",
+                          "at"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Customer: the courier position while the job is live"
+                  },
+                  "pickupCode": {
+                    "description": "Store only: the courier must type it at pickup",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "dropoffCode": {
+                    "description": "Customer only: give it to the courier at hand-over",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "status",
+                  "courier",
+                  "location",
+                  "pickupCode",
+                  "dropoffCode"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The courier job, once the store accepted"
+          },
           "review": {
             "anyOf": [
               {
@@ -10470,6 +12968,7 @@
           "instructions",
           "cancelReason",
           "refund",
+          "courierJob",
           "review",
           "history",
           "actions",
@@ -12731,6 +15230,77 @@
           "totalDebit",
           "totalCredit",
           "balanced"
+        ],
+        "additionalProperties": false
+      },
+      "UnassignedDeliveries": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "orderId": {
+                  "type": "string"
+                },
+                "orderNumber": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "COURIER_ASSIGNMENT_PENDING",
+                    "COURIER_ASSIGNED",
+                    "COURIER_ARRIVED_AT_PICKUP",
+                    "ORDER_PICKED_UP",
+                    "IN_TRANSIT",
+                    "COURIER_ARRIVED_AT_DESTINATION",
+                    "DELIVERED",
+                    "DELIVERY_FAILED",
+                    "RETURNING_TO_MERCHANT",
+                    "RETURNED",
+                    "CANCELLED"
+                  ]
+                },
+                "failedOffers": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "alert": {
+                  "type": "boolean"
+                },
+                "dispatchAfter": {
+                  "type": "string",
+                  "description": "ISO-8601 UTC"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "description": "ISO-8601 UTC"
+                }
+              },
+              "required": [
+                "id",
+                "orderId",
+                "orderNumber",
+                "status",
+                "failedOffers",
+                "alert",
+                "dispatchAfter",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "data"
         ],
         "additionalProperties": false
       },

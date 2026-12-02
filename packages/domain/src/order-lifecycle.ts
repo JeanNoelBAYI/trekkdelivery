@@ -52,9 +52,10 @@ const T: TransitionDef<OrderStatus, OrderEvent>[] = [
   { event: 'merchant_reject', from: ['ORDER_PLACED'], to: 'MERCHANT_REJECTED', actors: ['merchant', 'ops', 'system'] },
   { event: 'start_preparing', from: ['MERCHANT_ACCEPTED'], to: 'PREPARING', actors: ['merchant', 'ops'] },
   { event: 'mark_ready', from: ['PREPARING'], to: 'READY_FOR_PICKUP', actors: ['merchant', 'ops'] },
-  // Driven by the Delivery machine (system). Handover from PREPARING is allowed because
-  // merchants often hand the bag over without tapping "ready" first.
-  { event: 'picked_up', from: ['PREPARING', 'READY_FOR_PICKUP'], to: 'ORDER_PICKED_UP', actors: ['system', 'ops'] },
+  // Driven by the Delivery machine (system). Handover from ACCEPTED or PREPARING is allowed because
+  // merchants often hand the bag over without tapping "preparing" or "ready" first (the courier's pickup
+  // code proves the hand-over).
+  { event: 'picked_up', from: ['MERCHANT_ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP'], to: 'ORDER_PICKED_UP', actors: ['system', 'ops'] },
   { event: 'delivered', from: ['ORDER_PICKED_UP'], to: 'DELIVERED', actors: ['system', 'ops'] },
   { event: 'delivery_failed', from: ['ORDER_PICKED_UP'], to: 'DELIVERY_FAILED', actors: ['system', 'ops'] },
   // Cancellations. Ops may cancel on behalf of either party (with a reason code, audited).

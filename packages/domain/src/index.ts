@@ -8,3 +8,4 @@ export * from './ledger';
 export * from './phone';
 export * from './opening-hours';
 export * from './surge';
+export * from './dispatch';

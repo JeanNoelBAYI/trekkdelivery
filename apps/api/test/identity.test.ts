@@ -32,12 +32,13 @@ describe('environment', () => {
     expect(() => parseEnv(prod)).toThrow(/JWT_ACCESS_SECRET[\s\S]*HASH_PEPPER[\s\S]*JWT_REFRESH_SECRET[\s\S]*SMS_PROVIDER/);
   });
   it('accepts real secrets', () => {
-    const env = parseEnv({ ...prod, JWT_ACCESS_SECRET: 'a'.repeat(40), JWT_REFRESH_SECRET: 'b'.repeat(40), HASH_PEPPER: 'c'.repeat(40), SMS_PROVIDER: 'termii', DATA_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'), MAPS_PROVIDER: 'google', GOOGLE_MAPS_SERVER_KEY: 'k' });
+    const env = parseEnv({ ...prod, JWT_ACCESS_SECRET: 'a'.repeat(40), JWT_REFRESH_SECRET: 'b'.repeat(40), HASH_PEPPER: 'c'.repeat(40), SMS_PROVIDER: 'termii', DATA_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'), MAPS_PROVIDER: 'google', GOOGLE_MAPS_SERVER_KEY: 'k', KYC_PROVIDER: 'dojah' });
     expect(env.PORT).toBe(3000);
   });
   it('needs road distance (google, with its key) outside development', () => {
     expect(() => parseEnv(prod)).toThrow(/MAPS_PROVIDER: delivery fees need road distance/);
     expect(() => parseEnv({ ...prod, MAPS_PROVIDER: 'google' })).toThrow(/GOOGLE_MAPS_SERVER_KEY: is required/);
+    expect(() => parseEnv(prod)).toThrow(/KYC_PROVIDER: the sandbox identity check is development-only/);
   });
   it('reports missing variables by name', () => {
     expect(() => parseEnv({})).toThrow(/DATABASE_URL/);

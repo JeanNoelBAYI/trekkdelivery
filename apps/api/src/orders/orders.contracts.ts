@@ -68,6 +68,13 @@ export const OrderSchema = apiSchema('Order', 'response', z.object({
   instructions: z.string().nullable(),
   cancelReason: z.string().nullable(),
   refund: z.object({ status: z.enum(['pending', 'processed', 'failed']), amount: MoneySchema }).nullable(),
+  courierJob: z.object({
+    status: z.enum(['COURIER_ASSIGNMENT_PENDING', 'COURIER_ASSIGNED', 'COURIER_ARRIVED_AT_PICKUP', 'ORDER_PICKED_UP', 'IN_TRANSIT', 'COURIER_ARRIVED_AT_DESTINATION', 'DELIVERED', 'DELIVERY_FAILED', 'RETURNING_TO_MERCHANT', 'RETURNED', 'CANCELLED']),
+    courier: z.object({ firstName: z.string(), vehicleType: z.string(), plateNumber: z.string().nullable() }).nullable(),
+    location: z.object({ lat: z.number(), lng: z.number(), at: Timestamp }).nullable().describe('Customer: the courier position while the job is live'),
+    pickupCode: z.string().nullable().describe('Store only: the courier must type it at pickup'),
+    dropoffCode: z.string().nullable().describe('Customer only: give it to the courier at hand-over'),
+  }).nullable().describe('The courier job, once the store accepted'),
   review: z.object({ rating: z.number().int(), comment: z.string().nullable(), createdAt: Timestamp }).nullable().describe('Rating of the store by the customer'),
   history: z.array(z.object({ status: Status, at: Timestamp, actor: z.string() })),
   actions: z.array(z.string()).describe('What the caller can do now, e.g. cancel, retry_payment, verify_payment, review'),

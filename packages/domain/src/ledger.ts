@@ -8,6 +8,7 @@ import type { Quote } from './pricing';
 export type LedgerAccount =
   | 'psp_clearing' // money held by the tenant's PSP, not yet settled to the bank
   | 'courier_cash_held' // COD cash in the courier's hands (asset owed by courier)
+  | 'tenant_cash' // COD cash the courier has handed in (bank deposit / cash office), before settlement
   | 'customer_prepayment' // paid online for an order not yet delivered (liability until completion or refund)
   | 'promo_expense'
   | 'delivery_subsidy_expense'
@@ -143,9 +144,19 @@ export function refundPostings(amount: number): Posting[] {
   return p;
 }
 
+/** A courier hands in COD cash (deposit or cash office): their cash-held balance goes down by the amount. */
+export function cashRemittancePostings(amount: number): Posting[] {
+  positive(amount);
+  const p: Posting[] = [];
+  push(p, 'tenant_cash', 'platform', 'dr', amount);
+  push(p, 'courier_cash_held', 'courier', 'cr', amount);
+  assertBalanced(p);
+  return p;
+}
+
 /** Normal balance side of each account (assets and expenses are debit-normal). */
 export const NORMAL_SIDE: Record<LedgerAccount, 'dr' | 'cr'> = {
-  psp_clearing: 'dr', courier_cash_held: 'dr', promo_expense: 'dr', delivery_subsidy_expense: 'dr',
+  psp_clearing: 'dr', courier_cash_held: 'dr', tenant_cash: 'dr', promo_expense: 'dr', delivery_subsidy_expense: 'dr',
   customer_prepayment: 'cr', merchant_payable: 'cr', commission_revenue: 'cr', delivery_fee_revenue: 'cr',
   service_fee_revenue: 'cr', vat_payable: 'cr', courier_payable: 'cr', courier_tips_payable: 'cr',
 };

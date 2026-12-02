@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { orderMachine, type ActorType, type OrderStatus } from '@trekk/domain';
+import { COURIER_ACTIVE_DELIVERY_STATES, orderMachine, type ActorType, type OrderStatus } from '@trekk/domain';
 import type { z } from 'zod';
 import { auditRecord, AUDIT_WRITER, type AuditWriter } from '../audit/audit';
 import { tenantCurrency } from '../catalog/branches';
@@ -16,6 +16,7 @@ import { PAYSTACK, type PaystackGateway } from '../payments/paystack';
 import { newReference, PaymentsService, type PendingRefund } from '../payments/payments.service';
 import { TenantSecrets } from '../payments/tenant-secrets';
 import type { OrderQuery, PaymentSettingsBody, PaystackKeysBody, PlaceOrderBody } from './orders.contracts';
+import { cancelDeliveryForOrder, createDeliveryForOrder } from '../dispatch/delivery-flow';
 import { CUSTOMER_SELF_CANCEL, lockOrder, OrderProblems, transition, type OrderRef } from './order-flow';
 
 /** Card orders not paid within this window cannot be retried (prices were held for the quote). */
@@ -77,6 +78,7 @@ export class OrdersService {
     ]);
     const c = o.currency;
     const m = (v: bigint | number) => toMoney(v, c);
+    const courierJob = await this.courierJob(tx, id, actor);
     const pay = currentPayment(o.payments);
     const refund = o.refunds[0];
     const a = o.address as { label: string; formatted: string; landmark: string | null; instructions: string | null; lat: number; lng: number };
@@ -111,10 +113,30 @@ export class OrdersService {
       },
       instructions: o.instructions, cancelReason: o.cancelReason,
       refund: refund ? { status: refund.status, amount: m(refund.amountKobo) } : null,
+      courierJob,
       review: o.reviews[0] ? { rating: o.reviews[0].rating, comment: o.reviews[0].comment, createdAt: o.reviews[0].createdAt.toISOString() } : null,
       history: o.history.map((h) => ({ status: h.toStatus, at: h.at.toISOString(), actor: h.actorType })),
       actions,
       createdAt: o.createdAt.toISOString(), placedAt: o.placedAt?.toISOString() ?? null,
+    };
+  }
+
+  /** The courier job as each party may see it: codes only to the party who hands over; position only to the customer, while live. */
+  private async courierJob(tx: Tx, orderId: string, actor: ActorType) {
+    const d = await tx.delivery.findFirst({ where: { orderId }, include: { courier: { select: { fullName: true, vehicleType: true, plateNumber: true } } } });
+    if (!d) return null;
+    let location: { lat: number; lng: number; at: string } | null = null;
+    if (d.courierId && (actor === 'customer' || actor === 'ops') && (COURIER_ACTIVE_DELIVERY_STATES as readonly string[]).includes(d.status)) {
+      const [r] = await tx.$queryRaw<Array<{ lat: number; lng: number; at: Date | null }>>`
+        SELECT ST_Y(last_location::geometry) AS lat, ST_X(last_location::geometry) AS lng, last_location_at AS at FROM couriers WHERE id = ${d.courierId}::uuid`;
+      if (r?.at) location = { lat: r.lat, lng: r.lng, at: r.at.toISOString() };
+    }
+    return {
+      status: d.status,
+      courier: d.courier ? { firstName: d.courier.fullName.split(/\s+/)[0]!, vehicleType: d.courier.vehicleType, plateNumber: d.courier.plateNumber } : null,
+      location,
+      pickupCode: actor === 'merchant' || actor === 'ops' ? d.pickupCode : null,
+      dropoffCode: actor === 'customer' ? d.dropoffCode : null,
     };
   }
 
@@ -363,6 +385,9 @@ export class OrdersService {
       Policies.actsForMerchant(p, row.merchantId);
       const o = (await lockOrder(tx, id))!;
       const next = await transition(tx, o, event, 'merchant', { at: now, actorId: p.userId, reason: reason ?? null });
+      // Accepting opens the courier job; closing withdraws it (only possible before pickup).
+      if (event === 'merchant_accept') await createDeliveryForOrder(tx, id, now);
+      if (closing) await cancelDeliveryForOrder(tx, id, now);
       return { refunds: closing ? await this.afterClose(tx, next, reason!, now) : [], from: o.status, to: next.status };
     });
     if (closing) {

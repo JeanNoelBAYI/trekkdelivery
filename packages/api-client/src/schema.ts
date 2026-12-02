@@ -22,6 +22,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/couriers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Couriers and applications */
+        get: operations["adminListCouriers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/couriers/{id}/cash-remittances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record cash a courier handed in */
+        post: operations["adminRecordCashRemittance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/couriers/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve, reject or suspend a courier */
+        post: operations["adminDecideCourier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/dispatch/deliveries/{id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assign a courier by hand */
+        post: operations["adminAssignCourier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/dispatch/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Offer timeout, search radius, cash float cap, courier pay, commission */
+        get: operations["adminGetDispatchSettings"];
+        /** Change dispatch and courier pay settings */
+        put: operations["adminPutDispatchSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/dispatch/unassigned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Jobs waiting for a courier */
+        get: operations["adminUnassignedDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/integrations/paystack": {
         parameters: {
             query?: never;
@@ -574,6 +677,185 @@ export interface paths {
          * @description Returns an immutable quote valid for 10 minutes: items, delivery fee (road distance, surge), service fee, small-order fee, VAT on fees, tip and discount. Orders reference the quote id; clients never send prices.
          */
         post: operations["quoteCart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/courier/application": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply to deliver
+         * @description Runs the identity check (sandbox in development). Ops approves verified applicants; the courier role is granted then.
+         */
+        post: operations["applyAsCourier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/courier/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Go online or offline
+         * @description Online needs an approved account and your location. Offline is refused during a job and declines a live offer.
+         */
+        put: operations["setCourierAvailability"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/courier/earnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Today, last 7 days, unpaid balance and cash held */
+        get: operations["getMyEarnings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/courier/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My jobs in progress */
+        get: operations["listMyJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/courier/jobs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of my jobs */
+        get: operations["getMyJob"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/courier/jobs/{id}/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Arrived, picked up (store code), arrived, delivered (customer code), failed, or release */
+        post: operations["stepMyJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/courier/location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a batch of GPS points */
+        post: operations["sendCourierLocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/courier/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My courier profile and application status */
+        get: operations["getCourierProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/courier/offers/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The job offered to me right now, if any */
+        get: operations["getCurrentOffer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/courier/offers/{id}/response": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept or decline an offer
+         * @description Accept is atomic: the first valid accept wins; a late or second accept gets OFFER_EXPIRED.
+         */
+        post: operations["respondToOffer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1306,6 +1588,13 @@ export interface components {
         AddressList: {
             data: components["schemas"]["Address"][];
         };
+        AdminCourierList: {
+            data: components["schemas"]["CourierProfile"][];
+        };
+        AdminCourierQuery: {
+            /** @enum {string} */
+            status?: "applied" | "approved" | "rejected" | "suspended";
+        };
         AdminMerchant: {
             id: string;
             brandName: string;
@@ -1333,6 +1622,14 @@ export interface components {
         };
         ApplyPromoInput: {
             code: string;
+        };
+        AvailabilityInput: {
+            online: boolean;
+            /** @description Required to go online */
+            location?: {
+                lat: number;
+                lng: number;
+            };
         };
         BranchCatalog: {
             merchant: {
@@ -1469,6 +1766,13 @@ export interface components {
         CartList: {
             data: components["schemas"]["Cart"][];
         };
+        CashRemittanceInput: {
+            /** @description Minor units in the tenant currency (kobo for NGN) */
+            amount: number;
+            /** @enum {string} */
+            method: "bank_transfer" | "cash_office" | "pos";
+            reference?: string;
+        };
         CatalogProduct: {
             id: string;
             name: string;
@@ -1518,6 +1822,119 @@ export interface components {
         };
         CityList: {
             data: components["schemas"]["City"][];
+        };
+        CourierApplicationInput: {
+            /** @description As on the ID */
+            fullName: string;
+            /** Format: uuid */
+            cityId: string;
+            /** @enum {string} */
+            vehicleType: "bicycle" | "motorbike" | "car" | "van";
+            /** @description Required for motorbikes, cars and vans */
+            plateNumber?: string;
+            /** @description National Identification Number (11 digits). Only the last 4 digits are kept */
+            nin: string;
+            /** @description CBN bank code, e.g. 058 */
+            bankCode: string;
+            /** @description NUBAN */
+            accountNumber: string;
+            accountName: string;
+        };
+        CourierDecisionInput: {
+            /** @enum {string} */
+            status: "approved" | "rejected" | "suspended";
+            /** @description Required to reject or suspend */
+            reason?: string;
+        };
+        CourierEarnings: {
+            today: {
+                jobs: number;
+                earnings: components["schemas"]["Money"];
+                tips: components["schemas"]["Money"];
+            };
+            last7Days: {
+                jobs: number;
+                earnings: components["schemas"]["Money"];
+                tips: components["schemas"]["Money"];
+            };
+            /** @description Earnings and tips not yet paid out */
+            balance: components["schemas"]["Money"];
+            cashHeld: components["schemas"]["Money"];
+            recent: {
+                orderNumber: number;
+                /** @description ISO-8601 UTC */
+                deliveredAt: string;
+                earning: components["schemas"]["Money"];
+                tip: components["schemas"]["Money"];
+                cashCollected: components["schemas"]["Money"] | null;
+            }[];
+        };
+        CourierJob: {
+            id: string;
+            /** @enum {string} */
+            status: "COURIER_ASSIGNMENT_PENDING" | "COURIER_ASSIGNED" | "COURIER_ARRIVED_AT_PICKUP" | "ORDER_PICKED_UP" | "IN_TRANSIT" | "COURIER_ARRIVED_AT_DESTINATION" | "DELIVERED" | "DELIVERY_FAILED" | "RETURNING_TO_MERCHANT" | "RETURNED" | "CANCELLED";
+            orderNumber: number;
+            orderStatus: string;
+            pickup: {
+                name: string;
+                address: string;
+                lat: number;
+                lng: number;
+                phone: string | null;
+            };
+            /** @description Before accepting: area and an approximate point only */
+            dropoff: {
+                area: string | null;
+                address: string | null;
+                landmark: string | null;
+                instructions: string | null;
+                lat: number;
+                lng: number;
+            };
+            /** @description Store to customer by road */
+            distanceM: number;
+            earning: components["schemas"]["Money"];
+            tip: components["schemas"]["Money"];
+            /** @description Cash to collect from the customer (cash on delivery) */
+            collectCash: components["schemas"]["Money"] | null;
+            items: string[];
+            assignedAt: string | null;
+            pickedUpAt: string | null;
+            deliveredAt: string | null;
+        };
+        CourierJobList: {
+            data: components["schemas"]["CourierJob"][];
+        };
+        CourierProfile: {
+            id: string;
+            /** @enum {string} */
+            status: "applied" | "approved" | "rejected" | "suspended";
+            /** @enum {string} */
+            kycStatus: "pending" | "verified" | "failed";
+            fullName: string;
+            city: {
+                id: string;
+                name: string;
+            };
+            /** @enum {string} */
+            vehicleType: "bicycle" | "motorbike" | "car" | "van";
+            plateNumber: string | null;
+            ninLast4: string;
+            bank: {
+                code: string;
+                accountLast4: string;
+                accountName: string;
+            };
+            online: boolean;
+            lastLocationAt: string | null;
+            /** @description Why the application was rejected or the account suspended */
+            decisionReason: string | null;
+            /** @description Cash on delivery money you are holding */
+            cashHeld: components["schemas"]["Money"];
+            /** @description The most cash you may hold; above it you get no cash orders until you hand some in */
+            cashFloatCap: components["schemas"]["Money"];
+            /** @description ISO-8601 UTC */
+            createdAt: string;
         };
         CreateAddressBody: {
             /** @description e.g. Home, Office */
@@ -1650,6 +2067,17 @@ export interface components {
             /** @default true */
             active?: boolean;
         };
+        CurrentOffer: {
+            offer: {
+                id: string;
+                /** @description ISO-8601 UTC */
+                expiresAt: string;
+                secondsLeft: number;
+                distanceToPickupM: number;
+                etaToPickupMin: number;
+                job: components["schemas"]["CourierJob"];
+            } | null;
+        };
         /** @description Everything we hold about you, as JSON (NDPA right of access) */
         DataExport: {
             /** @description ISO-8601 UTC */
@@ -1703,6 +2131,39 @@ export interface components {
             /** @default 50 */
             limit?: number;
         };
+        DispatchSettings: {
+            offerTimeoutS: number;
+            baseRadiusM: number;
+            maxActiveJobs: number;
+            locationFreshS: number;
+            alertAfterOffers: number;
+            cashFloatCap: components["schemas"]["Money"];
+            courierBase: components["schemas"]["Money"];
+            courierPerKm: components["schemas"]["Money"];
+            courierPerMinute: components["schemas"]["Money"];
+            courierMinimum: components["schemas"]["Money"];
+            commissionBps: number;
+            commissionVatBps: number;
+        };
+        DispatchSettingsInput: {
+            offerTimeoutS: number;
+            baseRadiusM: number;
+            maxActiveJobs: number;
+            locationFreshS: number;
+            alertAfterOffers: number;
+            /** @description Minor units in the tenant currency (kobo for NGN) */
+            cashFloatCap: number;
+            /** @description Minor units in the tenant currency (kobo for NGN) */
+            courierBase: number;
+            /** @description Minor units in the tenant currency (kobo for NGN) */
+            courierPerKm: number;
+            /** @description Minor units in the tenant currency (kobo for NGN) */
+            courierPerMinute: number;
+            /** @description Minor units in the tenant currency (kobo for NGN) */
+            courierMinimum: number;
+            commissionBps: number;
+            commissionVatBps: number;
+        };
         Health: {
             /** @constant */
             status: "ok";
@@ -1715,6 +2176,34 @@ export interface components {
             variantId: string;
             available: boolean;
             qty: number | null;
+        };
+        JobStepInput: {
+            /** @enum {string} */
+            step: "arrived_pickup" | "picked_up" | "arrived_dropoff" | "delivered" | "failed" | "release";
+            /** @description picked_up: the store's order code; delivered: the customer's code */
+            code?: string;
+            /** @description failed and release: what happened */
+            reason?: string;
+        };
+        JobStepResult: components["schemas"]["CourierJob"] | {
+            /** @constant */
+            released: true;
+        };
+        LocationAck: {
+            accepted: number;
+            online: boolean;
+        };
+        LocationBatchInput: {
+            /** @description Oldest first. Batched by the app (every 4 s on a job, 15 s when idle) */
+            points: {
+                lat: number;
+                lng: number;
+                accuracyM?: number;
+                heading?: number;
+                speedKmh?: number;
+                /** @description ISO-8601 UTC */
+                at: string;
+            }[];
         };
         LoginBody: {
             /** @description Email or phone */
@@ -1771,6 +2260,11 @@ export interface components {
                 active: boolean;
             }[];
             optionGroupIds: string[];
+        };
+        ManualAssignInput: {
+            /** Format: uuid */
+            courierId: string;
+            reason: string;
         };
         MerchantCard: {
             id: string;
@@ -1906,6 +2400,13 @@ export interface components {
         MyMerchantList: {
             data: components["schemas"]["MyMerchant"][];
         };
+        OfferResponseInput: {
+            accept: boolean;
+        };
+        OfferResult: components["schemas"]["CourierJob"] | {
+            /** @constant */
+            declined: true;
+        };
         OpenApiDocument: {
             [key: string]: unknown;
         };
@@ -1984,6 +2485,27 @@ export interface components {
                 /** @enum {string} */
                 status: "pending" | "processed" | "failed";
                 amount: components["schemas"]["Money"];
+            } | null;
+            /** @description The courier job, once the store accepted */
+            courierJob: {
+                /** @enum {string} */
+                status: "COURIER_ASSIGNMENT_PENDING" | "COURIER_ASSIGNED" | "COURIER_ARRIVED_AT_PICKUP" | "ORDER_PICKED_UP" | "IN_TRANSIT" | "COURIER_ARRIVED_AT_DESTINATION" | "DELIVERED" | "DELIVERY_FAILED" | "RETURNING_TO_MERCHANT" | "RETURNED" | "CANCELLED";
+                courier: {
+                    firstName: string;
+                    vehicleType: string;
+                    plateNumber: string | null;
+                } | null;
+                /** @description Customer: the courier position while the job is live */
+                location: {
+                    lat: number;
+                    lng: number;
+                    /** @description ISO-8601 UTC */
+                    at: string;
+                } | null;
+                /** @description Store only: the courier must type it at pickup */
+                pickupCode: string | null;
+                /** @description Customer only: give it to the courier at hand-over */
+                dropoffCode: string | null;
             } | null;
             /** @description Rating of the store by the customer */
             review: {
@@ -2557,6 +3079,21 @@ export interface components {
             totalCredit: components["schemas"]["Money"];
             balanced: boolean;
         };
+        UnassignedDeliveries: {
+            data: {
+                id: string;
+                orderId: string;
+                orderNumber: number;
+                /** @enum {string} */
+                status: "COURIER_ASSIGNMENT_PENDING" | "COURIER_ASSIGNED" | "COURIER_ARRIVED_AT_PICKUP" | "ORDER_PICKED_UP" | "IN_TRANSIT" | "COURIER_ARRIVED_AT_DESTINATION" | "DELIVERED" | "DELIVERY_FAILED" | "RETURNING_TO_MERCHANT" | "RETURNED" | "CANCELLED";
+                failedOffers: number;
+                alert: boolean;
+                /** @description ISO-8601 UTC */
+                dispatchAfter: string;
+                /** @description ISO-8601 UTC */
+                createdAt: string;
+            }[];
+        };
         UpdateAddressBody: {
             /** @description e.g. Home, Office */
             label?: string;
@@ -2746,6 +3283,317 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["City"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminListCouriers: {
+        parameters: {
+            query?: {
+                status?: "applied" | "approved" | "rejected" | "suspended";
+            };
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCourierList"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminRecordCashRemittance: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashRemittanceInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourierProfile"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminDecideCourier: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourierDecisionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourierProfile"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminAssignCourier: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualAssignInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnassignedDeliveries"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminGetDispatchSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DispatchSettings"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminPutDispatchSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispatchSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DispatchSettings"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminUnassignedDeliveries: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnassignedDeliveries"];
                 };
             };
             /** @description Client error. See `code` and x-error-codes. */
@@ -4460,6 +5308,442 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Quote"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    applyAsCourier: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourierApplicationInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourierProfile"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    setCourierAvailability: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AvailabilityInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourierProfile"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getMyEarnings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourierEarnings"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listMyJobs: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourierJobList"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getMyJob: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourierJob"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    stepMyJob: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobStepInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobStepResult"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    sendCourierLocation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationBatchInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationAck"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getCourierProfile: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourierProfile"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getCurrentOffer: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentOffer"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    respondToOffer: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfferResponseInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferResult"];
                 };
             };
             /** @description Client error. See `code` and x-error-codes. */

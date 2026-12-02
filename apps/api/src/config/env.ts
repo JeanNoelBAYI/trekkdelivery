@@ -32,6 +32,10 @@ const base = z.object({
   /** Road distance for delivery fees. `estimate` (straight line x detour) is for development and tests only. */
   MAPS_PROVIDER: z.enum(['estimate', 'google']).default('estimate'),
   GOOGLE_MAPS_SERVER_KEY: z.string().optional(),
+  /** Courier identity checks. `sandbox` accepts any well-formed NIN except 00000000000 (always fails): development only. */
+  KYC_PROVIDER: z.enum(['sandbox', 'dojah']).default('sandbox'),
+  /** Run the dispatch engine (offers, timeouts) in this process every N ms. 0 = off (a worker runs it). */
+  DISPATCH_TICK_MS: z.coerce.number().int().min(0).default(0),
   SHARED_API_HOSTS: z.string().default('localhost,127.0.0.1'),
 });
 
@@ -55,6 +59,9 @@ const schema = base.superRefine((e, ctx) => {
   }
   if (e.MAPS_PROVIDER === 'estimate') {
     ctx.addIssue({ code: 'custom', path: ['MAPS_PROVIDER'], message: 'delivery fees need road distance outside development (google)' });
+  }
+  if (e.KYC_PROVIDER === 'sandbox') {
+    ctx.addIssue({ code: 'custom', path: ['KYC_PROVIDER'], message: 'the sandbox identity check is development-only' });
   }
   if (e.SMS_PROVIDER === 'console') {
     ctx.addIssue({ code: 'custom', path: ['SMS_PROVIDER'], message: 'the console SMS sink is development-only' });

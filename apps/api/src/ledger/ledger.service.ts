@@ -7,8 +7,8 @@ import { toMoney } from '../openapi/common-schemas';
 export interface PostInput {
   tenantId: string;
   type: string;
-  /** What the money event is about; v1 posts everything against the order. */
-  refType: 'order';
+  /** What the money event is about: an order, or a courier (cash handed in). */
+  refType: 'order' | 'courier';
   refId: string;
   /** Unique per money event (e.g. `payment.captured:<paymentId>`), so retries and races post once. */
   idempotencyKey: string;

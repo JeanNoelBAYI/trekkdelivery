@@ -1179,3 +1179,221 @@ model TicketMessage {
   @@index([tenantId, ticketId, createdAt])
   @@map("ticket_messages")
 }
+
+// ───────────── Phase 5: couriers, dispatch, deliveries ─────────────
+
+enum CourierStatus {
+  applied
+  approved
+  rejected
+  suspended
+}
+
+enum KycStatus {
+  pending
+  verified
+  failed
+}
+
+enum VehicleType {
+  bicycle
+  motorbike
+  car
+  van
+}
+
+/// A gig courier: one per user per tenant. Applies from the courier app; ops approves.
+model Courier {
+  id                String                                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId          String                                 @map("tenant_id") @db.Uuid
+  userId            String                                 @map("user_id") @db.Uuid
+  cityId            String                                 @map("city_id") @db.Uuid
+  status            CourierStatus                          @default(applied)
+  fullName          String                                 @map("full_name") @db.VarChar(120)
+  vehicleType       VehicleType                            @map("vehicle_type")
+  plateNumber       String?                                @map("plate_number") @db.VarChar(20)
+  /// NIN: only the last 4 digits and a peppered hash are stored (lookups, duplicates); never the number.
+  ninLast4          String                                 @map("nin_last4") @db.Char(4)
+  ninHash           String                                 @map("nin_hash") @db.VarChar(64)
+  kycStatus         KycStatus                              @default(pending) @map("kyc_status")
+  kycProvider       String?                                @map("kyc_provider") @db.VarChar(20)
+  kycReference      String?                                @map("kyc_reference") @db.VarChar(100)
+  kycCheckedAt      DateTime?                              @map("kyc_checked_at") @db.Timestamptz(3)
+  bankCode          String                                 @map("bank_code") @db.VarChar(10)
+  /// Account number sealed with the data key (bound to the courier); last 4 for display.
+  bankAccountSealed Bytes                                  @map("bank_account_sealed")
+  bankAccountLast4  String                                 @map("bank_account_last4") @db.Char(4)
+  bankAccountName   String                                 @map("bank_account_name") @db.VarChar(120)
+  /// Max COD cash the courier may hold before handing some in. Null: the tenant default.
+  cashFloatCapKobo  BigInt?                                @map("cash_float_cap_kobo")
+  online            Boolean                                @default(false)
+  onlineSince       DateTime?                              @map("online_since") @db.Timestamptz(3)
+  lastLocation      Unsupported("geography(Point, 4326)")? @map("last_location")
+  lastLocationAt    DateTime?                              @map("last_location_at") @db.Timestamptz(3)
+  lastJobEndedAt    DateTime?                              @map("last_job_ended_at") @db.Timestamptz(3)
+  decisionReason    String?                                @map("decision_reason") @db.VarChar(300)
+  approvedAt        DateTime?                              @map("approved_at") @db.Timestamptz(3)
+  createdAt         DateTime                               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime                               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deliveries        Delivery[]
+  offers            DeliveryOffer[]
+
+  @@unique([tenantId, userId])
+  @@unique([tenantId, ninHash])
+  @@unique([tenantId, id])
+  @@index([tenantId, status, online])
+  @@map("couriers")
+}
+
+/// One courier job. v1 carries exactly one order (batching later adds a delivery_orders table).
+model Delivery {
+  id              String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String                  @map("tenant_id") @db.Uuid
+  orderId         String                  @map("order_id") @db.Uuid
+  branchId        String                  @map("branch_id") @db.Uuid
+  status          DeliveryStatus          @default(COURIER_ASSIGNMENT_PENDING)
+  version         Int                     @default(1)
+  courierId       String?                 @map("courier_id") @db.Uuid
+  /// Offers start at this time: when a courier leaving now would reach the store as the order is ready.
+  dispatchAfter   DateTime                @map("dispatch_after") @db.Timestamptz(3)
+  failedOffers    Int                     @default(0) @map("failed_offers")
+  /// Ops attention: nobody accepted after many offers.
+  unassignedAlert Boolean                 @default(false) @map("unassigned_alert")
+  /// Shown to the store; the courier types it to confirm pickup.
+  pickupCode      String                  @map("pickup_code") @db.Char(4)
+  /// Shown to the customer; the courier types it to confirm hand-over.
+  dropoffCode     String                  @map("dropoff_code") @db.Char(4)
+  codAmountKobo   BigInt                  @map("cod_amount_kobo")
+  earningKobo     BigInt                  @map("earning_kobo")
+  tipKobo         BigInt                  @map("tip_kobo")
+  failureReason   String?                 @map("failure_reason") @db.VarChar(300)
+  assignedAt      DateTime?               @map("assigned_at") @db.Timestamptz(3)
+  pickedUpAt      DateTime?               @map("picked_up_at") @db.Timestamptz(3)
+  deliveredAt     DateTime?               @map("delivered_at") @db.Timestamptz(3)
+  createdAt       DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime                @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  courier         Courier?                @relation(fields: [tenantId, courierId], references: [tenantId, id], onDelete: Restrict)
+  offers          DeliveryOffer[]
+  history         DeliveryStatusHistory[]
+
+  @@unique([tenantId, orderId])
+  @@unique([tenantId, id])
+  @@index([tenantId, status, dispatchAfter])
+  @@index([tenantId, courierId, status])
+  @@map("deliveries")
+}
+
+enum DeliveryStatus {
+  COURIER_ASSIGNMENT_PENDING
+  COURIER_ASSIGNED
+  COURIER_ARRIVED_AT_PICKUP
+  ORDER_PICKED_UP
+  IN_TRANSIT
+  COURIER_ARRIVED_AT_DESTINATION
+  DELIVERED
+  DELIVERY_FAILED
+  RETURNING_TO_MERCHANT
+  RETURNED
+  CANCELLED
+}
+
+enum OfferStatus {
+  pending
+  accepted
+  declined
+  expired
+  withdrawn
+}
+
+/// Sequential offers: one pending per delivery and per courier at a time (partial unique indexes).
+model DeliveryOffer {
+  id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String      @map("tenant_id") @db.Uuid
+  deliveryId  String      @map("delivery_id") @db.Uuid
+  courierId   String      @map("courier_id") @db.Uuid
+  status      OfferStatus @default(pending)
+  score       Float
+  etaS        Int         @map("eta_s")
+  distanceM   Int         @map("distance_m")
+  expiresAt   DateTime    @map("expires_at") @db.Timestamptz(3)
+  respondedAt DateTime?   @map("responded_at") @db.Timestamptz(3)
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  delivery    Delivery    @relation(fields: [tenantId, deliveryId], references: [tenantId, id], onDelete: Restrict)
+  courier     Courier     @relation(fields: [tenantId, courierId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, deliveryId])
+  @@index([tenantId, courierId, createdAt])
+  @@map("delivery_offers")
+}
+
+model DeliveryStatusHistory {
+  id         String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String          @map("tenant_id") @db.Uuid
+  deliveryId String          @map("delivery_id") @db.Uuid
+  fromStatus DeliveryStatus? @map("from_status")
+  toStatus   DeliveryStatus  @map("to_status")
+  event      String          @db.VarChar(40)
+  actorType  String          @map("actor_type") @db.VarChar(20)
+  actorId    String?         @map("actor_id") @db.Uuid
+  courierId  String?         @map("courier_id") @db.Uuid
+  version    Int
+  meta       Json            @default("{}")
+  at         DateTime        @default(now()) @db.Timestamptz(3)
+  delivery   Delivery        @relation(fields: [tenantId, deliveryId], references: [tenantId, id], onDelete: Restrict)
+
+  @@index([tenantId, deliveryId, version])
+  @@map("delivery_status_history")
+}
+
+/// GPS history (90-day retention, partitioning when volume needs it). The live position is on couriers.
+model CourierLocation {
+  id         BigInt                                @id @default(autoincrement())
+  tenantId   String                                @map("tenant_id") @db.Uuid
+  courierId  String                                @map("courier_id") @db.Uuid
+  deliveryId String?                               @map("delivery_id") @db.Uuid
+  location   Unsupported("geography(Point, 4326)")
+  accuracyM  Int?                                  @map("accuracy_m")
+  heading    Int?
+  speedKmh   Int?                                  @map("speed_kmh")
+  recordedAt DateTime                              @map("recorded_at") @db.Timestamptz(3)
+  receivedAt DateTime                              @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  @@index([tenantId, courierId, recordedAt])
+  @@index([tenantId, deliveryId, recordedAt])
+  @@map("courier_locations")
+}
+
+/// Per-tenant dispatch and courier pay settings (one row; defaults apply when missing).
+model DispatchSettings {
+  tenantId          String   @id @map("tenant_id") @db.Uuid
+  offerTimeoutS     Int      @default(30) @map("offer_timeout_s")
+  baseRadiusM       Int      @default(5000) @map("base_radius_m")
+  maxActiveJobs     Int      @default(1) @map("max_active_jobs")
+  locationFreshS    Int      @default(120) @map("location_fresh_s")
+  alertAfterOffers  Int      @default(8) @map("alert_after_offers")
+  cashFloatCapKobo  BigInt   @default(2000000) @map("cash_float_cap_kobo")
+  courierBaseKobo   BigInt   @default(50000) @map("courier_base_kobo")
+  courierPerKmKobo  BigInt   @default(10000) @map("courier_per_km_kobo")
+  courierPerMinKobo BigInt   @default(0) @map("courier_per_min_kobo")
+  courierMinKobo    BigInt   @default(60000) @map("courier_min_kobo")
+  commissionBps     Int      @default(1500) @map("commission_bps")
+  commissionVatBps  Int      @default(750) @map("commission_vat_bps")
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("dispatch_settings")
+}
+
+/// COD cash a courier handed in (recorded by ops/finance). Each posts to the ledger.
+model CashRemittance {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  courierId  String   @map("courier_id") @db.Uuid
+  amountKobo BigInt   @map("amount_kobo")
+  method     String   @db.VarChar(20)
+  reference  String?  @db.VarChar(100)
+  recordedBy String   @map("recorded_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([tenantId, courierId, createdAt])
+  @@map("cash_remittances")
+}
