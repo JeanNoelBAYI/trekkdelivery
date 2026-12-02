@@ -119,6 +119,7 @@ export function WorkScreen() {
 
       {offer ? (
         <Card title={`New job · ${secondsLeft}s`}>
+          <Body muted>Order #{offer.job.orderNumber}</Body>
           <View style={{ gap: 6 }}>
             <Line label="You earn" value={money(offer.job.earning)} strong />
             {offer.job.tip.amount ? <Line label="Tip" value={money(offer.job.tip)} /> : null}

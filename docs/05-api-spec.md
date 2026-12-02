@@ -109,8 +109,8 @@ POST /orders/{id}/substitutions/{itemId}/respond                [C]
 ✅ GET  /merchant/orders?status&branchId · GET /merchant/orders/{id}   [M] own stores; unpaid card orders hidden
 ✅ POST /merchant/orders/{id}/transition {event: merchant_accept|merchant_reject|start_preparing|mark_ready|merchant_cancel, reason}
      reject/cancel need a reason, refund in full, audited. (prepMinutes on accept: later)
-POST /merchant/orders/{id}/items/{itemId}/unavailable {action: substitute|refund, substituteVariantId?}
-POST /merchant/orders/{id}/handover {courierCode}
+✅ POST /merchant/orders/{id}/items/{itemId}/unavailable {action: substitute|refund, substituteVariantId?}  (partial refund; same-or-cheaper substitute)
+POST /merchant/orders/{id}/handover {courierCode}   (replaced: the courier types the store's pickup code, T28)
 # admin
 ✅ GET  /admin/orders?status&branchId&limit                      [A] order.read.any (search, city, dates: Phase 7)
 GET  /admin/orders?q&city&merchant&from&to                       [A]
@@ -164,14 +164,14 @@ GET|PUT /admin/dispatch-config?city
 
 ### Merchants (self-service + admin)
 ```
-POST /merchant/applications · documents · bank-account (verified via PSP resolve)  [M]
+✅ POST /merchant/applications [any signed-in user] · ✅ GET /merchant/merchants/{id}/application · ✅ GET|PUT /merchant/merchants/{id}/bank (sealed; PSP name check later) · documents later
 GET|PATCH /merchant/branches/{bid}  (hours, pause, radius, min order, prep time, COD)
 CRUD /merchant/categories · /merchant/products · /variants · /option-groups
 PATCH /merchant/branches/{bid}/inventory  (bulk availability/stock)
-POST /merchant/products/import (CSV)
-GET  /merchant/dashboard?period · /merchant/settlements · /merchant/settlements/{id}/statement.pdf
+✅ POST /merchant/merchants/{id}/catalog/import {csv, dryRun} (CSV)
+✅ GET /merchant/merchants/{id}/dashboard?days · ✅ GET /merchant/merchants/{id}/statement?from&to (ledger; CSV built in the portal) · settlements and PDF statements later
 GET  /admin/merchants · POST /admin/merchants/{id}/{approve|reject|suspend|reactivate}
-PUT  /admin/merchants/{id}/commission
+✅ PUT  /admin/merchants/{id}/commission {commissionBps|null}
 ```
 
 ### Finance

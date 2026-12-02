@@ -54,7 +54,9 @@ export default function SignInPage() {
     setBusy(true); setError(null); setFieldError(null);
     try {
       await verifyOtp(phone, code);
-      router.replace('/account');
+      // Only same-site paths: never redirect to another origin after sign-in.
+      const next = new URLSearchParams(window.location.search).get('next');
+      router.replace(next && next.startsWith('/') && !next.startsWith('//') ? next : '/account');
     } catch (err) {
       if (err instanceof SessionError) fail(err.code, err.message, err.fieldErrors.length ? 'Enter the 6-digit code' : undefined);
       else setError('No connection. Check your internet and try again.');

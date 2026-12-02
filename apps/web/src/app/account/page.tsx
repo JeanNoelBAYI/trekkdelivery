@@ -55,14 +55,14 @@ export default function AccountPage() {
 
   if (!user) {
     return (
-      <div aria-busy="true" aria-label="Loading your account" className="flex flex-col gap-4">
+      <div aria-busy="true" aria-label="Loading your account" className="mx-auto flex max-w-3xl flex-col gap-4">
         <Skeleton className="h-8 w-48" /><Skeleton className="h-40 w-full" /><Skeleton className="h-32 w-full" />
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-bold text-text">Hello{user.displayName ? `, ${user.displayName}` : ''}</h1>
         <Button variant="secondary" onClick={async () => { await signOut(); router.replace('/sign-in'); }}>Sign out</Button>

@@ -22,7 +22,7 @@ export default defineConfig({
       command: 'node --env-file=../../.env dist/main.js',
       cwd: '../api',
       url: 'http://localhost:3000/v1/health',
-      env: { DEV_SMS_OUTBOX_FILE: SMS_OUTBOX, PORT: '3000' },
+      env: { DEV_SMS_OUTBOX_FILE: SMS_OUTBOX, PORT: '3000', DISPATCH_TICK_MS: '1000' },
       reuseExistingServer: false,
       timeout: 60_000,
     },

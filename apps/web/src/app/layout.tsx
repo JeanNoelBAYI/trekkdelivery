@@ -22,12 +22,12 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           Skip to content
         </a>
         <header className="border-b border-border bg-surface">
-          <div className="mx-auto flex h-14 max-w-3xl items-center px-4">
+          <div className="mx-auto flex h-14 max-w-6xl items-center px-4">
             <span className="text-lg font-bold text-text">{tenant.name}</span>
           </div>
         </header>
         <SessionProvider tenant={TENANT_SLUG}>
-          <main id="main" className="mx-auto max-w-3xl px-4 py-8">{children}</main>
+          <main id="main" className="mx-auto max-w-6xl px-4 py-8">{children}</main>
         </SessionProvider>
       </body>
     </html>

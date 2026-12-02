@@ -17,6 +17,21 @@ Order of work follows dependencies, not the brief's numbering where they conflic
 | **9. Testing & optimisation** | Failure-scenario suite, security review (OWASP ASVS L2 checklist, dependency and secret scans, pen test), k6 load tests (50k orders/day, 5k couriers), dispatch simulation, migration tests, accessibility audit | Reports attached; no open critical/high findings |
 | **10. Production** | Terraform for AWS, ECS, RDS Multi-AZ, backups + restore drill, monitoring/alerting, runbooks, user/admin docs, white-label build pipeline, store submissions for the pilot tenant | Pilot tenant live in Lagos with a soft launch (limited zones, invited merchants) |
 
+### The 12-step business journey (Phase 6 exit test)
+The brief's §14 text is not in the repository; this is the journey as built and tested (`apps/web/e2e/business-journey.spec.ts`), drawn from PRD journeys J1–J3 and J5:
+1. A store owner signs in to the store portal by SMS.
+2. They apply to sell; the store is created in review with its first branch.
+3. They set opening hours and the bank account.
+4. They import the menu from a CSV file.
+5. Ops approves the store (readiness checklist: CAC, branch, hours, menu).
+6. A customer finds the store and orders (cash on delivery).
+7. The store tablet rings; the store accepts with a prep time.
+8. An item is out: the store sends a cheaper substitute and the customer is refunded the difference.
+9. Preparing → ready; dispatch offers the job to a rider, who accepts.
+10. The portal shows the rider and the order code; the rider picks up with it.
+11. The rider hands over with the customer's code: delivered, revenue posted.
+12. The customer rates the store; the portal shows sales, rating and the statement line (CSV download).
+
 ## Honest sizing
 This is a multi-month build even with AI-accelerated engineering. A human team would size it at roughly 8–12 engineers for 9–12 months. We will work phase by phase, one or more sessions per module, and keep `PROGRESS.md` truthful about what is done and what is not.
 

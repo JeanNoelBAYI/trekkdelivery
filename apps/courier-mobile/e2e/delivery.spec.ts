@@ -82,6 +82,13 @@ test('rider app: online → offer → accept → pickup code → hand-over code 
 
   // The offer appears with its timer, without the customer's street address.
   await expect(page.getByText(/^New job · \d+s$/)).toBeVisible({ timeout: 15_000 });
+  // Other jobs waiting near the pharmacy (e.g. left by an earlier failed run) may come first: decline them.
+  const ours = page.getByText(`Order #${order.number}`);
+  for (let i = 0; i < 10 && !(await ours.isVisible()); i++) {
+    await page.getByRole('button', { name: 'Decline' }).click();
+    await ours.waitFor({ timeout: 15_000 }).catch(() => undefined);
+  }
+  await expect(ours).toBeVisible();
   await expect(page.getByText('Collect cash')).toBeVisible();
   await expect(page.getByText('5 Ajose Adeogun Street')).toHaveCount(0);
   await page.getByRole('button', { name: 'Accept' }).click();
