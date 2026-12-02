@@ -20,7 +20,12 @@ const config: ExpoConfig = {
   userInterfaceStyle: 'automatic',
   ios: { bundleIdentifier: tenant.bundleId, supportsTablet: false },
   android: { package: tenant.bundleId },
-  plugins: ['expo-secure-store', 'expo-status-bar'],
+  plugins: [
+    'expo-secure-store',
+    'expo-status-bar',
+    'expo-web-browser',
+    ['expo-location', { locationWhenInUsePermission: 'Allow $(PRODUCT_NAME) to use your location to find stores that deliver to you.' }],
+  ],
   extra: { tenant: tenant.slug, apiUrl: tenant.apiUrl },
 };
 

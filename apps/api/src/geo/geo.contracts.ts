@@ -35,6 +35,15 @@ export const ServiceabilitySchema = apiSchema('Serviceability', 'response', z.ob
   city: SimpleRef.nullable(),
 }));
 
+export const DeliveryAreaListSchema = apiSchema('DeliveryAreaList', 'response', z.object({
+  data: z.array(z.object({
+    id: z.string(),
+    name: z.string(),
+    city: SimpleRef,
+    center: PointSchema.describe('A point inside the area (not necessarily its centroid), to start a map or a fallback address'),
+  })),
+}));
+
 // ───────────── Cities and zones (admin) ─────────────
 
 export const CreateCityBody = apiSchema('CreateCityBody', 'request', z.object({

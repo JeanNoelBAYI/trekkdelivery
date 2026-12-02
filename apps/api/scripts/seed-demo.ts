@@ -148,9 +148,9 @@ const STORES: SeedStore[] = [
     ],
   },
   {
-    id: id(0xa3), brandName: 'CarePoint Pharmacy', category: 'pharmacy', description: 'Over-the-counter medicines and personal care.',
+    id: id(0xa3), brandName: 'CarePoint Pharmacy', category: 'pharmacy', description: 'Open 24 hours. Over-the-counter medicines and personal care.',
     branch: { id: id(0x203), name: 'Victoria Island', lat: 6.4300, lng: 3.4220, address: 'Adeola Odeku Street, Victoria Island', radius: 7000, minOrder: 0, prep: 10 },
-    hours: every('08:00', '23:00'),
+    hours: every('00:00', '23:59'), // 24-hour pharmacy: keeps one demo store orderable at any time
     products: [
       { name: 'Paracetamol 500 mg', category: 'Pain relief', variants: [['Pack of 12', 50000]] },
       { name: 'Oral Rehydration Salts', category: 'Stomach and hydration', variants: [['Sachet', 30000], ['Box of 10', 270000]] },

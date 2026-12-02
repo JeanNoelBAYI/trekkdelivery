@@ -144,8 +144,17 @@ describe('serviceability', () => {
     expect(no.body).toEqual({ serviceable: false, zone: null, city: null });
   });
 
+  it('lists the areas we deliver to, with a point inside each that is itself serviceable, per tenant', async () => {
+    const r = await as(null, http().get('/v1/geo/areas')).expect(200);
+    expect(r.body.data).toEqual([{ id: zoneId, name: 'Lekki Phase 1', city: { id: cityId, name: 'Lagos' }, center: { lat: expect.any(Number), lng: expect.any(Number) } }]);
+    const inside = await as(null, http().get('/v1/geo/serviceability').query(r.body.data[0].center)).expect(200);
+    expect(inside.body.zone.id).toBe(zoneId);
+    expect((await as(null, http().get('/v1/geo/areas'), 'other-co').expect(200)).body.data).toEqual([]);
+  });
+
   it('a switched-off zone stops serving', async () => {
     await as('admin', http().patch(`/v1/admin/zones/${zoneId}`)).send({ active: false }).expect(200);
+    expect((await as(null, http().get('/v1/geo/areas'))).body.data).toEqual([]);
     expect((await as(null, http().get('/v1/geo/serviceability').query(NEAR))).body.serviceable).toBe(false);
     await as('admin', http().patch(`/v1/admin/zones/${zoneId}`)).send({ active: true }).expect(200);
   });

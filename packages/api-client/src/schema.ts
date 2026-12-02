@@ -580,6 +580,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/geo/areas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Areas we deliver to
+         * @description Active delivery zones with a point inside each, for the "where should we deliver?" picker. Zone shapes are not exposed.
+         */
+        get: operations["listDeliveryAreas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/geo/serviceability": {
         parameters: {
             query?: never;
@@ -1468,6 +1488,18 @@ export interface components {
             };
             /** @default true */
             active?: boolean;
+        };
+        DeliveryAreaList: {
+            data: {
+                id: string;
+                name: string;
+                city: {
+                    id: string;
+                    name: string;
+                };
+                /** @description A point inside the area (not necessarily its centroid), to start a map or a fallback address */
+                center: components["schemas"]["Point"];
+            }[];
         };
         DiscoveryQuery: {
             lat: number;
@@ -4137,6 +4169,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Quote"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listDeliveryAreas: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryAreaList"];
                 };
             };
             /** @description Client error. See `code` and x-error-codes. */

@@ -1,0 +1,195 @@
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { Schemas } from '@trekk/api-client';
+import { trackingStage, type OrderStatus } from '@trekk/domain';
+import { TRACKING_STAGE_STYLE } from '@trekk/tokens';
+import { Alert, Body, Button, Card, Heading, StatusBadge } from '@trekk/ui-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, View } from 'react-native';
+import { describe, money, useLoad } from '../lib/util';
+import type { RootStack, ScreenProps } from '../nav';
+import { client } from '../session';
+import { Line, Loading, Page, Row } from '../ui';
+import { openPayment } from './Checkout';
+
+type Order = Schemas['Order'];
+
+const FINISHED: OrderStatus[] = ['DELIVERED', 'DELIVERY_FAILED', 'MERCHANT_REJECTED', 'CUSTOMER_CANCELLED', 'MERCHANT_CANCELLED', 'REFUNDED'];
+
+/** One sentence under the status: what is happening and what the customer should do. */
+function explain(o: Order): string {
+  switch (o.status) {
+    case 'PAYMENT_PENDING': return o.payment?.method === 'card' ? 'Finish paying on Paystack. The store gets your order as soon as the payment is confirmed.' : 'Placing your order…';
+    case 'PAYMENT_FAILED': return `The payment did not go through${o.payment?.failureReason ? ` (${o.payment.failureReason})` : ''}. No money was taken. You can try again.`;
+    case 'PAYMENT_CONFIRMED':
+    case 'ORDER_PLACED': return 'Sent to the store. Waiting for them to accept.';
+    case 'MERCHANT_ACCEPTED':
+    case 'PREPARING': return 'The store is preparing your order.';
+    case 'READY_FOR_PICKUP': return 'Ready. Waiting for the rider to pick it up.';
+    case 'ORDER_PICKED_UP': return 'Your order is on the way.';
+    case 'DELIVERED': return 'Delivered. Enjoy!';
+    case 'MERCHANT_REJECTED': return `The store could not take this order${o.cancelReason ? `: ${o.cancelReason}` : ''}.${o.payment?.method === 'card' ? ' Your money is being refunded.' : ''}`;
+    case 'MERCHANT_CANCELLED': return `The store cancelled this order${o.cancelReason ? `: ${o.cancelReason}` : ''}.${o.payment?.method === 'card' ? ' Your money is being refunded.' : ''}`;
+    case 'CUSTOMER_CANCELLED': return 'You cancelled this order.';
+    case 'REFUND_PENDING': return 'Your refund is on its way. Card refunds can take a few working days to show.';
+    case 'REFUNDED': return 'Refunded in full.';
+    case 'DELIVERY_FAILED': return 'The rider could not deliver this order. Support will contact you.';
+    case 'DISPUTED': return 'Support is reviewing this order.';
+  }
+}
+
+const REFUND_TEXT = { pending: 'Refund in progress', processed: 'Refunded', failed: 'Refund delayed: support is on it' } as const;
+
+export function OrderScreen({ route, navigation }: ScreenProps<'Order'>) {
+  const { orderId, justPlaced } = route.params;
+  const order = useLoad(() => client.call(client.api.GET('/orders/{id}', { params: { path: { id: orderId } } })), [orderId]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const o = order.data;
+  const live = !!o && !FINISHED.includes(o.status);
+  const verifying = useRef(false);
+
+  useEffect(() => { if (o) navigation.setOptions({ title: `Order #${o.number}` }); }, [navigation, o?.number]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Asks the API to check with Paystack (same path as the webhook). Quiet unless the customer pressed the button. */
+  const verify = useCallback(async (loud: boolean) => {
+    if (verifying.current) return;
+    verifying.current = true;
+    if (loud) { setBusy('verify'); setError(null); }
+    try {
+      order.setData(await client.call(client.api.POST('/orders/{id}/payment/verify', { params: { path: { id: orderId } } })));
+    } catch (e) {
+      if (loud) setError(describe(e, 'Could not check the payment.'));
+    } finally {
+      verifying.current = false;
+      if (loud) setBusy(null);
+    }
+  }, [orderId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const awaitingCard = o?.status === 'PAYMENT_PENDING' && o.actions.includes('verify_payment');
+
+  // Coming back from the Paystack page: check the payment straight away.
+  useEffect(() => {
+    if (!awaitingCard) return;
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') void verify(false); });
+    return () => sub.remove();
+  }, [awaitingCard, verify]);
+
+  // Keep the status fresh while the order is moving (push notifications come with Phase 5).
+  useFocusEffect(useCallback(() => {
+    if (!live) return;
+    const t = setInterval(() => { if (awaitingCard) void verify(false); else void order.reload(); }, awaitingCard ? 5000 : 15000);
+    return () => clearInterval(t);
+  }, [live, awaitingCard, verify])); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const act = async (key: string, fn: () => Promise<Order>) => {
+    setBusy(key); setError(null);
+    try {
+      const r = await fn();
+      order.setData(r);
+      return r;
+    } catch (e) {
+      setError(describe(e));
+      return null;
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  if (order.loading && !o) return <Loading label="Loading order" />;
+  if (!o) return <Page><Alert tone="danger" message={order.error ?? 'Could not load this order.'} /></Page>;
+  const stage = trackingStage(o.status);
+
+  return (
+    <Page refreshing={order.loading} onRefresh={order.reload}>
+      {justPlaced && o.status !== 'PAYMENT_PENDING' && o.status !== 'PAYMENT_FAILED' ? <Alert tone="success" message="Order placed. Thank you!" /> : null}
+      <View style={{ gap: 8 }}>
+        <Heading>{TRACKING_STAGE_STYLE[stage].label}</Heading>
+        <StatusBadge kind="tracking" status={stage} />
+        <Body>{explain(o)}</Body>
+        {live && o.status !== 'PAYMENT_PENDING' && o.status !== 'PAYMENT_FAILED' ? <Body muted>Estimated delivery about {o.delivery.etaMinutes} min after the store accepts.</Body> : null}
+      </View>
+      {error ? <Alert tone="danger" message={error} /> : null}
+
+      {awaitingCard && o.payment?.authorizationUrl ? (
+        <Card>
+          <Button title={`Pay ${money(o.total)} on Paystack`} onPress={() => openPayment(o.payment!.authorizationUrl!)} />
+          <Button title="I have paid: check now" variant="secondary" loading={busy === 'verify'} onPress={() => verify(true)} />
+        </Card>
+      ) : null}
+      {o.actions.includes('retry_payment') ? (
+        <Button
+          title="Try paying again" loading={busy === 'retry'}
+          onPress={async () => {
+            const r = await act('retry', () => client.call(client.api.POST('/orders/{id}/payment/retry', { params: { path: { id: orderId } } })));
+            if (r?.payment?.authorizationUrl) await openPayment(r.payment.authorizationUrl);
+          }}
+        />
+      ) : null}
+      {o.refund ? <Alert tone={o.refund.status === 'failed' ? 'warning' : 'info'} message={`${REFUND_TEXT[o.refund.status]}: ${money(o.refund.amount)}`} /> : null}
+
+      <Card title={o.merchant.brandName}>
+        <Body muted>{o.branch.name}</Body>
+        {o.items.map((i, n) => (
+          <Line key={n} label={`${i.quantity} × ${i.name}${i.options.length ? ` (${i.options.join(', ')})` : ''}`} value={money(i.lineTotal)} />
+        ))}
+        <Line label="Items" value={money(o.subtotal)} muted />
+        <Line label="Delivery" value={money(o.deliveryFee)} muted />
+        <Line label="Service fee" value={money(o.serviceFee)} muted />
+        {o.smallOrderFee.amount ? <Line label="Small order fee" value={money(o.smallOrderFee)} muted /> : null}
+        <Line label="VAT on fees" value={money(o.feeVat)} muted />
+        {o.tip.amount ? <Line label="Rider tip" value={money(o.tip)} muted /> : null}
+        {o.discount.amount ? <Line label="Discount" value={`−${money(o.discount)}`} /> : null}
+        <Line label="Total" value={money(o.total)} strong />
+        <Body muted>{o.payment?.method === 'cod' ? 'Cash on delivery' : `Card · ${o.payment?.status === 'succeeded' ? 'paid' : (o.payment?.status ?? 'not paid')}`}</Body>
+      </Card>
+
+      <Card title="Delivery">
+        <Body>{o.delivery.address.label}: {o.delivery.address.formatted}</Body>
+        {o.delivery.address.landmark ? <Body muted>Landmark: {o.delivery.address.landmark}</Body> : null}
+        {o.instructions ? <Body muted>Note: {o.instructions}</Body> : null}
+      </Card>
+
+      <Card title="Progress">
+        {o.history.map((h, n) => (
+          <Line key={n} label={TRACKING_STAGE_STYLE[trackingStage(h.status)].label} value={new Date(h.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} muted />
+        ))}
+      </Card>
+
+      {o.actions.includes('cancel') ? (
+        <Button
+          title="Cancel order" variant="danger" loading={busy === 'cancel'}
+          onPress={() => act('cancel', () => client.call(client.api.POST('/orders/{id}/cancel', { params: { path: { id: orderId } }, body: { reason: 'Cancelled by customer in the app' } })))}
+        />
+      ) : null}
+    </Page>
+  );
+}
+
+export function OrdersScreen() {
+  const nav = useNavigation<NativeStackNavigationProp<RootStack>>();
+  const orders = useLoad(() => client.call(client.api.GET('/orders')), []);
+  useFocusEffect(useCallback(() => { void orders.reload(); }, [])); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (orders.loading && !orders.data) return <Loading label="Loading orders" />;
+  const list = orders.data?.data ?? [];
+  return (
+    <Page refreshing={orders.loading} onRefresh={orders.reload}>
+      {orders.error ? <Alert tone="danger" message={orders.error} /> : null}
+      {list.length === 0 && !orders.error ? <Body muted>No orders yet. Your orders will show here.</Body> : null}
+      {list.map((o) => {
+        const stage = trackingStage(o.status);
+        return (
+          <Row
+            key={o.id} title={`${o.merchant.brandName} · #${o.number}`}
+            subtitle={`${new Date(o.createdAt).toLocaleDateString([], { day: 'numeric', month: 'short' })} · ${money(o.total)}`}
+            label={`Order ${o.number} from ${o.merchant.brandName}, ${TRACKING_STAGE_STYLE[stage].label}`}
+            onPress={() => nav.navigate('Order', { orderId: o.id })}
+          >
+            <View style={{ marginTop: 4 }}><StatusBadge kind="tracking" status={stage} /></View>
+          </Row>
+        );
+      })}
+    </Page>
+  );
+}

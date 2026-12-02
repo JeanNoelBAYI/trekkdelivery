@@ -51,6 +51,17 @@ export class GeoService {
     };
   }
 
+  /** Active zones in active cities: the "we deliver to" list in the customer app. No polygons (they stay server-side). */
+  async deliveryAreas() {
+    const rows = await this.db.inTenant((tx) => tx.$queryRaw<Array<{ id: string; name: string; cityId: string; cityName: string; lat: number; lng: number }>>`
+      SELECT z.id::text, z.name, c.id::text AS "cityId", c.name AS "cityName",
+             ST_Y(ST_PointOnSurface(z.area::geometry)) AS lat, ST_X(ST_PointOnSurface(z.area::geometry)) AS lng
+      FROM delivery_zones z JOIN cities c ON c.id = z.city_id
+      WHERE z.active AND c.active
+      ORDER BY c.name, z.name`);
+    return { data: rows.map((r) => ({ id: r.id, name: r.name, city: { id: r.cityId, name: r.cityName }, center: { lat: r.lat, lng: r.lng } })) };
+  }
+
   // ───────────── Cities ─────────────
 
   async listCities() {

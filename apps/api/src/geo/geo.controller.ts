@@ -4,7 +4,7 @@ import type { Principal } from '../common/request-context';
 import { Can, CurrentPrincipal, Public } from '../identity/decorators';
 import { Contract, ValidBody, ValidQuery } from '../openapi/contract';
 import {
-  AddressListSchema, AddressSchema, CityListSchema, CitySchema, CreateAddressBody, CreateCityBody, CreateZoneBody,
+  AddressListSchema, AddressSchema, CityListSchema, DeliveryAreaListSchema, CitySchema, CreateAddressBody, CreateCityBody, CreateZoneBody,
   ServiceabilityQuery, ServiceabilitySchema, UpdateAddressBody, UpdateZoneBody, ZoneListQuery, ZoneListSchema, ZoneSchema,
 } from './geo.contracts';
 import { GeoService } from './geo.service';
@@ -21,6 +21,16 @@ export class GeoController {
   })
   serviceability(@ValidQuery() q: z.infer<typeof ServiceabilityQuery>) {
     return this.geo.serviceability(q.lat, q.lng);
+  }
+
+  @Get('areas') @Public()
+  @Contract({
+    operationId: 'listDeliveryAreas', tag: 'Geo', summary: 'Areas we deliver to',
+    description: 'Active delivery zones with a point inside each, for the "where should we deliver?" picker. Zone shapes are not exposed.',
+    response: { status: 200, schema: DeliveryAreaListSchema },
+  })
+  areas() {
+    return this.geo.deliveryAreas();
   }
 }
 
