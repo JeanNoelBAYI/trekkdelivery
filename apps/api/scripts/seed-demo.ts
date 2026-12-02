@@ -34,6 +34,7 @@ const USERS: DemoUser[] = [
   { id: '0d3e0000-0000-4000-8000-000000000007', role: 'finance_agent', name: 'Finance Agent', email: 'finance@demo.trekk.test' },
   { id: '0d3e0000-0000-4000-8000-000000000008', role: 'marketing_agent', name: 'Marketing Agent', email: 'marketing@demo.trekk.test' },
   { id: '0d3e0000-0000-4000-8000-000000000009', role: 'tenant_super_admin', name: 'Super Admin', email: 'admin@demo.trekk.test' },
+  { id: '0d3e0000-0000-4000-8000-00000000000a', role: 'merchant_owner', name: 'Femi Pharmacist', phone: '+2348000000010', scope: '0d3e0000-0000-4000-8000-0000000000a3' }, // CarePoint Pharmacy (open 24 hours)
 ];
 
 async function main() {

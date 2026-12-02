@@ -120,6 +120,26 @@ POST /admin/orders/{id}/refunds {amount, reason}                [A] limit from r
 ```
 
 ### Couriers & dispatch
+Built in Phase 5 (✅). The original outline is kept below for the parts still to come.
+```
+✅ POST /courier/application                          [K] apply (identity check; ops approves); any signed-in user
+✅ GET  /courier/me                                   [K] profile, status, cash held and cash limit
+✅ PUT  /courier/availability {online, location}      [K] offline refused during a job; declines a live offer
+✅ POST /courier/location {points[]}                  [K] GPS batch (history + live position)
+✅ GET  /courier/offers/current                       [K] live offer: earning, tip, cash, pickup; no customer address
+✅ POST /courier/offers/{id}/response {accept}        [K] atomic; late → OFFER_EXPIRED
+✅ GET  /courier/jobs · GET /courier/jobs/{id}        [K] jobs in progress, full details once accepted
+✅ POST /courier/jobs/{id}/steps {step, code?, reason?} [K] arrived_pickup · picked_up (store code) · arrived_dropoff · delivered (customer code) · failed · release
+✅ GET  /courier/earnings                             [K] today, 7 days, unpaid balance, cash held, recent jobs
+✅ GET  /admin/couriers?status · POST /admin/couriers/{id}/status {approved|rejected|suspended, reason}
+✅ POST /admin/couriers/{id}/cash-remittances         [A finance] cash handed in (ledger)
+✅ GET|PUT /admin/dispatch/settings                   [A config] offer timeout, radius, job limit, cash float cap, courier pay, commission
+✅ GET  /admin/dispatch/unassigned · POST /admin/dispatch/deliveries/{id}/assign {courierId, reason}
+✅ GET  /orders/{id} → courierJob {status, courier, location (customer, live only), dropoffCode (customer), pickupCode (store)}
+Later: documents and licence upload, incidents/SOS, payouts and withdrawals, stats, live ops map, unassign/reassign after pickup, per-city dispatch config
+```
+
+#### Original outline
 ```
 POST /courier/applications · PATCH /courier/applications/me     [K] onboarding steps
 POST /courier/documents (→ pre-signed upload) · POST /courier/kyc/{nin|bvn|licence}

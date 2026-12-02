@@ -1,7 +1,7 @@
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { Schemas } from '@trekk/api-client';
-import { trackingStage, type OrderStatus } from '@trekk/domain';
+import { haversineMeters, trackingStage, type DeliveryStatus, type OrderStatus } from '@trekk/domain';
 import { TRACKING_STAGE_STYLE } from '@trekk/tokens';
 import { Alert, Body, Button, Card, Heading, StatusBadge, TextField } from '@trekk/ui-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -98,7 +98,7 @@ export function OrderScreen({ route, navigation }: ScreenProps<'Order'>) {
 
   if (order.loading && !o) return <Loading label="Loading order" />;
   if (!o) return <Page><Alert tone="danger" message={order.error ?? 'Could not load this order.'} /></Page>;
-  const stage = trackingStage(o.status);
+  const stage = trackingStage(o.status, (o.courierJob?.status ?? null) as DeliveryStatus | null);
 
   return (
     <Page refreshing={order.loading} onRefresh={order.reload}>
@@ -110,6 +110,7 @@ export function OrderScreen({ route, navigation }: ScreenProps<'Order'>) {
         {live && o.status !== 'PAYMENT_PENDING' && o.status !== 'PAYMENT_FAILED' ? <Body muted>Estimated delivery about {o.delivery.etaMinutes} min after the store accepts.</Body> : null}
       </View>
       {error ? <Alert tone="danger" message={error} /> : null}
+      {o.courierJob ? <RiderCard order={o} /> : null}
 
       {awaitingCard && o.payment?.authorizationUrl ? (
         <Card>
@@ -175,6 +176,35 @@ export function OrderScreen({ route, navigation }: ScreenProps<'Order'>) {
   );
 }
 
+const ago = (iso: string) => {
+  const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+  return s < 60 ? `${s} s ago` : `${Math.round(s / 60)} min ago`;
+};
+
+/** Who is bringing the order, how far they are, and the code to give them. A live map comes with the Maps mobile key. */
+function RiderCard({ order }: { order: Order }) {
+  const j = order.courierJob!;
+  const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 5000); return () => clearInterval(t); }, []);
+  if (j.status === 'CANCELLED') return null;
+  const away = j.location ? haversineMeters(j.location, order.delivery.address) : null;
+  const handedOver = j.status === 'DELIVERED';
+  return (
+    <Card title={j.courier ? `Your rider: ${j.courier.firstName}` : 'Finding a rider'}>
+      {j.courier ? <Body muted>{j.courier.vehicleType}{j.courier.plateNumber ? ` · ${j.courier.plateNumber}` : ''}</Body> : <Body muted>We are offering your order to riders near the store.</Body>}
+      {j.location && away !== null ? (
+        <Body>{away < 150 ? 'Your rider is here' : `About ${(away / 1000).toFixed(1)} km away`} · updated {ago(j.location.at)}</Body>
+      ) : null}
+      {j.dropoffCode && !handedOver ? (
+        <View style={{ gap: 4 }}>
+          <Body>Give this code to your rider when you get your order:</Body>
+          <Heading>{j.dropoffCode.split('').join(' ')}</Heading>
+        </View>
+      ) : null}
+    </Card>
+  );
+}
+
 const RATING_WORDS = ['', 'Very bad', 'Bad', 'Okay', 'Good', 'Excellent'];
 
 function ReviewCard({ orderId, storeName, onDone }: { orderId: string; storeName: string; onDone: (r: NonNullable<Order['review']>) => void }) {
@@ -215,7 +245,7 @@ export function OrdersScreen() {
       {orders.error ? <Alert tone="danger" message={orders.error} /> : null}
       {list.length === 0 && !orders.error ? <Body muted>No orders yet. Your orders will show here.</Body> : null}
       {list.map((o) => {
-        const stage = trackingStage(o.status);
+        const stage = trackingStage(o.status, (o.courierJob?.status ?? null) as DeliveryStatus | null);
         return (
           <Row
             key={o.id} title={`${o.merchant.brandName} · #${o.number}`}

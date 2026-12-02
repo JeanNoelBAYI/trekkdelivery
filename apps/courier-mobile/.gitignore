@@ -1,0 +1,7 @@
+dist-android/
+dist-web/
+.expo/
+test-results/
+playwright-report/
+/android/
+/ios/
