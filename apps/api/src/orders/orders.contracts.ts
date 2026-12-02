@@ -20,6 +20,12 @@ export const MERCHANT_EVENTS = ['merchant_accept', 'merchant_reject', 'start_pre
 export const MerchantTransitionBody = apiSchema('MerchantOrderTransition', 'request', z.object({
   event: z.enum(MERCHANT_EVENTS),
   reason: z.string().trim().min(3).max(300).optional().describe('Required to reject or cancel'),
+  prepTimeMin: z.number().int().min(5).max(120).optional().describe('merchant_accept: minutes until ready (default: the branch prep time). Couriers are timed to it'),
+}));
+
+export const ItemUnavailableBody = apiSchema('ItemUnavailableInput', 'request', z.object({
+  action: z.enum(['refund', 'substitute']).describe('refund: remove the item and refund it; substitute: send another item of the same or lower price, refund the difference'),
+  substituteVariantId: z.uuid().optional().describe('Required to substitute: a variant from the same store'),
 }));
 
 export const OrderQuery = apiSchema('OrderQuery', 'request', z.object({
@@ -50,7 +56,13 @@ export const OrderSchema = apiSchema('Order', 'response', z.object({
   items: z.array(z.object({
     name: z.string(), quantity: z.number().int(), weightG: z.number().int().nullable(), options: z.array(z.string()),
     note: z.string().nullable(), unitPrice: MoneySchema, lineTotal: MoneySchema,
+    id: z.string(),
+    status: z.enum(['ok', 'removed', 'substituted']).describe('removed: the store did not have it (refunded); substituted: replaced, difference refunded'),
+    substituteName: z.string().nullable(),
+    refund: MoneySchema,
   })),
+  itemRefund: MoneySchema.describe('Items the store could not supply'),
+  amountDue: MoneySchema.describe('What the order finally costs: total minus item refunds (cash to collect for cash on delivery)'),
   subtotal: MoneySchema,
   deliveryFee: MoneySchema,
   serviceFee: MoneySchema,

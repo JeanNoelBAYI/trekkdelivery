@@ -6,7 +6,7 @@ import { auditRecord, AUDIT_WRITER, type AuditWriter } from '../audit/audit';
 import { tenantCurrency } from '../catalog/branches';
 import { canonicalJson, CartProblems, CartService } from '../cart/cart.service';
 import { CLOCK, type Clock } from '../common/clock';
-import { Problems } from '../common/problem';
+import { ProblemError, Problems } from '../common/problem';
 import { RequestContextStore, type Principal } from '../common/request-context';
 import { DB, type Db, type Tx } from '../db/db';
 import { Policies } from '../identity/policies';
@@ -18,6 +18,14 @@ import { TenantSecrets } from '../payments/tenant-secrets';
 import type { OrderQuery, PaymentSettingsBody, PaystackKeysBody, PlaceOrderBody } from './orders.contracts';
 import { cancelDeliveryForOrder, createDeliveryForOrder } from '../dispatch/delivery-flow';
 import { CUSTOMER_SELF_CANCEL, lockOrder, OrderProblems, transition, type OrderRef } from './order-flow';
+
+export const ItemProblems = {
+  tooLate: () => new ProblemError(409, 'ITEM_CHANGE_NOT_ALLOWED', 'Items can only be changed after accepting and before pickup'),
+  alreadyChanged: () => new ProblemError(409, 'ITEM_ALREADY_CHANGED', 'This item was already removed or replaced'),
+  lastItem: () => new ProblemError(409, 'LAST_ITEM', 'This is the last item of the order', 'Cancel the order instead (the customer is refunded in full)'),
+  substituteInvalid: () => new ProblemError(422, 'SUBSTITUTE_INVALID', 'Choose another available item from your store'),
+  substituteDearer: () => new ProblemError(422, 'SUBSTITUTE_TOO_EXPENSIVE', 'The replacement costs more than the original', 'Choose an item of the same or lower price'),
+};
 
 /** Card orders not paid within this window cannot be retried (prices were held for the quote). */
 export const PAYMENT_WINDOW_MS = 30 * 60_000;
@@ -95,9 +103,12 @@ export class OrdersService {
       id: o.id, number: o.number, status: o.status, version: o.version,
       merchant, branch,
       items: o.items.map((i) => ({
-        name: i.name, quantity: i.quantity, weightG: i.weightG, options: i.options, note: i.note,
+        id: i.id, name: i.name, quantity: i.quantity, weightG: i.weightG, options: i.options, note: i.note,
         unitPrice: m(i.unitPriceKobo), lineTotal: m(i.lineTotalKobo),
+        status: i.status as 'ok' | 'removed' | 'substituted', substituteName: i.substituteName, refund: m(i.refundKobo),
       })),
+      itemRefund: m(o.itemRefundKobo),
+      amountDue: m(o.totalKobo - o.itemRefundKobo),
       subtotal: m(o.subtotalKobo), deliveryFee: m(o.deliveryFeeKobo), serviceFee: m(o.serviceFeeKobo),
       smallOrderFee: m(o.smallOrderFeeKobo), feeVat: m(o.feeVatKobo), tip: m(o.tipKobo),
       discount: m(o.itemDiscountKobo + o.deliveryDiscountKobo), total: m(o.totalKobo),
@@ -329,7 +340,9 @@ export class OrdersService {
     await tx.payment.updateMany({ where: { orderId: o.id, status: 'pending', method: 'card' }, data: { status: 'abandoned' } });
     const captured = await tx.payment.findFirst({ where: { orderId: o.id, status: 'succeeded', method: 'card' } });
     if (!captured) return [];
+    // Everything not refunded yet (items the store could not supply may already have been refunded).
     const refund = await this.payments.recordRefund(tx, o, captured, reason);
+    if (!refund) return [];
     await transition(tx, o, 'start_refund', 'system', { at, reason });
     return [refund];
   }
@@ -375,7 +388,7 @@ export class OrdersService {
     });
   }
 
-  async merchantTransition(p: Principal, id: string, event: 'merchant_accept' | 'merchant_reject' | 'start_preparing' | 'mark_ready' | 'merchant_cancel', reason?: string) {
+  async merchantTransition(p: Principal, id: string, event: 'merchant_accept' | 'merchant_reject' | 'start_preparing' | 'mark_ready' | 'merchant_cancel', reason?: string, prepTimeMin?: number) {
     const closing = event === 'merchant_reject' || event === 'merchant_cancel';
     if (closing && !reason) throw OrderProblems.reasonRequired();
     const now = this.clock.now();
@@ -385,7 +398,8 @@ export class OrdersService {
       Policies.actsForMerchant(p, row.merchantId);
       const o = (await lockOrder(tx, id))!;
       const next = await transition(tx, o, event, 'merchant', { at: now, actorId: p.userId, reason: reason ?? null });
-      // Accepting opens the courier job; closing withdraws it (only possible before pickup).
+      // Accepting opens the courier job (timed to the prep time the store gives); closing withdraws it (only before pickup).
+      if (event === 'merchant_accept' && prepTimeMin) await tx.order.update({ where: { id }, data: { prepTimeMin } });
       if (event === 'merchant_accept') await createDeliveryForOrder(tx, id, now);
       if (closing) await cancelDeliveryForOrder(tx, id, now);
       return { refunds: closing ? await this.afterClose(tx, next, reason!, now) : [], from: o.status, to: next.status };
@@ -393,6 +407,75 @@ export class OrdersService {
     if (closing) {
       await this.audit.write(auditRecord({ action: `order.${event}`, entityType: 'order', entityId: id, before: { status: from }, after: { status: to, reason } }));
     }
+    await this.payments.sendRefunds(refunds);
+    return this.db.inTenant((tx) => this.view(tx, id, 'merchant'));
+  }
+
+  /**
+   * The store cannot supply an item (PRD J2). Before pickup only. "refund" removes the line and refunds it;
+   * "substitute" sends a same-or-cheaper item from the same store and refunds the difference. Card payments get a
+   * partial Paystack refund; for cash on delivery the courier collects less. The customer sees the change on the order.
+   */
+  async itemUnavailable(p: Principal, id: string, itemId: string, action: 'refund' | 'substitute', substituteVariantId?: string) {
+    if (action === 'substitute' && !substituteVariantId) {
+      throw Problems.validation([{ path: 'substituteVariantId', message: 'Choose the item to send instead' }]);
+    }
+    const now = this.clock.now();
+    const refunds = await this.db.inTenant(async (tx) => {
+      const row = await tx.order.findUnique({ where: { id }, select: { merchantId: true } });
+      if (!row) throw Problems.notFound('Order');
+      Policies.actsForMerchant(p, row.merchantId);
+      const o = (await lockOrder(tx, id))!;
+      if (!(['MERCHANT_ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP'] as OrderStatus[]).includes(o.status)) throw ItemProblems.tooLate();
+      const item = await tx.orderItem.findFirst({ where: { id: itemId, orderId: id } });
+      if (!item) throw Problems.notFound('Item');
+      if (item.status !== 'ok') throw ItemProblems.alreadyChanged();
+      let refund = item.lineTotalKobo;
+      let substitute: { id: string; name: string } | null = null;
+      if (action === 'refund') {
+        const remaining = await tx.orderItem.count({ where: { orderId: id, status: { not: 'removed' }, id: { not: itemId } } });
+        if (!remaining) throw ItemProblems.lastItem();
+      } else {
+        const v = await tx.productVariant.findFirst({
+          where: { id: substituteVariantId, active: true, product: { merchantId: row.merchantId, active: true, deletedAt: null } },
+          include: { product: { select: { name: true, soldBy: true } } },
+        });
+        if (!v || v.id === item.variantId) throw ItemProblems.substituteInvalid();
+        const unit = item.weightG && v.product.soldBy === 'weight' ? (v.priceKobo * BigInt(item.weightG) + 500n) / 1000n : v.priceKobo;
+        const cost = unit * BigInt(item.quantity);
+        if (cost > item.lineTotalKobo) throw ItemProblems.substituteDearer();
+        refund = item.lineTotalKobo - cost;
+        substitute = { id: v.id, name: v.name === 'Regular' ? v.product.name : `${v.product.name} (${v.name})` };
+      }
+      await tx.orderItem.update({
+        where: { id: itemId },
+        data: action === 'refund'
+          ? { status: 'removed', refundKobo: refund }
+          : { status: 'substituted', substituteVariantId: substitute!.id, substituteName: substitute!.name, refundKobo: refund },
+      });
+      const out: PendingRefund[] = [];
+      if (refund > 0n) {
+        await tx.order.update({ where: { id }, data: { itemRefundKobo: { increment: refund } } });
+        const captured = await tx.payment.findFirst({ where: { orderId: id, status: 'succeeded', method: 'card' } });
+        if (captured) {
+          const r = await this.payments.recordRefund(tx, o, captured, `Item unavailable: ${item.name}`, refund);
+          if (r) out.push(r);
+        }
+        // Cash on delivery: the courier collects the new amount.
+        await tx.delivery.updateMany({ where: { orderId: id, codAmountKobo: { gt: 0n } }, data: { codAmountKobo: { decrement: refund } } });
+      }
+      // An item change is an order change: bump the version so clients drop stale views and events stay ordered.
+      const bumped = await tx.order.updateMany({ where: { id, version: o.version }, data: { version: o.version + 1, updatedAt: now } });
+      if (bumped.count !== 1) throw OrderProblems.conflict();
+      await tx.outboxEvent.create({
+        data: {
+          tenantId: o.tenantId, aggregateType: 'order', aggregateId: id, version: o.version + 1, type: 'order.items_changed',
+          payload: { orderId: id, itemId, action, substitute: substitute?.name ?? null, refundKobo: Number(refund) }, occurredAt: now,
+        },
+      });
+      return out;
+    });
+    await this.audit.write(auditRecord({ action: `order.item_${action === 'refund' ? 'removed' : 'substituted'}`, entityType: 'order', entityId: id, after: { itemId, substituteVariantId: substituteVariantId ?? null } }));
     await this.payments.sendRefunds(refunds);
     return this.db.inTenant((tx) => this.view(tx, id, 'merchant'));
   }

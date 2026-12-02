@@ -445,25 +445,32 @@ enum MerchantStatus {
 }
 
 model Merchant {
-  id           String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId     String            @map("tenant_id") @db.Uuid
-  brandName    String            @map("brand_name") @db.VarChar(120)
-  legalName    String?           @map("legal_name") @db.VarChar(200)
-  category     MerchantCategory
-  status       MerchantStatus    @default(draft)
-  description  String?           @db.VarChar(1000)
-  logoUrl      String?           @map("logo_url") @db.VarChar(500)
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId          String            @map("tenant_id") @db.Uuid
+  brandName         String            @map("brand_name") @db.VarChar(120)
+  legalName         String?           @map("legal_name") @db.VarChar(200)
+  category          MerchantCategory
+  status            MerchantStatus    @default(draft)
+  description       String?           @db.VarChar(1000)
+  logoUrl           String?           @map("logo_url") @db.VarChar(500)
   /// Corporate Affairs Commission registration (RC/BN number) and tax id, checked at approval.
-  cacNumber    String?           @map("cac_number") @db.VarChar(20)
-  tin          String?           @db.VarChar(20)
-  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
-  tenant       Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  branches     MerchantBranch[]
-  categories   ProductCategory[]
-  products     Product[]
-  optionGroups OptionGroup[]
-  promotions   Promotion[]
+  cacNumber         String?           @map("cac_number") @db.VarChar(20)
+  tin               String?           @db.VarChar(20)
+  /// Settlement account: sealed with the data key, last 4 digits for display.
+  bankCode          String?           @map("bank_code") @db.VarChar(10)
+  bankAccountSealed Bytes?            @map("bank_account_sealed")
+  bankAccountLast4  String?           @map("bank_account_last4") @db.Char(4)
+  bankAccountName   String?           @map("bank_account_name") @db.VarChar(120)
+  /// Commission for this store, bps. Null: the tenant default (dispatch settings).
+  commissionBps     Int?              @map("commission_bps")
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tenant            Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  branches          MerchantBranch[]
+  categories        ProductCategory[]
+  products          Product[]
+  optionGroups      OptionGroup[]
+  promotions        Promotion[]
 
   @@unique([tenantId, id])
   @@index([tenantId, status])
@@ -890,6 +897,8 @@ model Order {
   deliveryDiscountKobo       BigInt               @map("delivery_discount_kobo")
   merchantFundedDiscountKobo BigInt               @map("merchant_funded_discount_kobo")
   totalKobo                  BigInt               @map("total_kobo")
+  /// Items the store could not supply (refunded or partly refunded after substitution). total_kobo stays as quoted.
+  itemRefundKobo             BigInt               @default(0) @map("item_refund_kobo")
   promotionId                String?              @map("promotion_id") @db.Uuid
   /// Delivery address and zone as quoted.
   address                    Json
@@ -918,20 +927,25 @@ model Order {
 }
 
 model OrderItem {
-  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId      String   @map("tenant_id") @db.Uuid
-  orderId       String   @map("order_id") @db.Uuid
-  variantId     String   @map("variant_id") @db.Uuid
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId            String   @map("tenant_id") @db.Uuid
+  orderId             String   @map("order_id") @db.Uuid
+  variantId           String   @map("variant_id") @db.Uuid
   /// "Party Jollof Rice (Regular)" as sold.
-  name          String   @db.VarChar(220)
-  quantity      Int
-  weightG       Int?     @map("weight_g")
-  options       String[] @default([])
-  optionIds     String[] @default([]) @map("option_ids") @db.Uuid
-  note          String?  @db.VarChar(200)
-  unitPriceKobo BigInt   @map("unit_price_kobo")
-  lineTotalKobo BigInt   @map("line_total_kobo")
-  order         Order    @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Cascade)
+  name                String   @db.VarChar(220)
+  quantity            Int
+  weightG             Int?     @map("weight_g")
+  options             String[] @default([])
+  optionIds           String[] @default([]) @map("option_ids") @db.Uuid
+  note                String?  @db.VarChar(200)
+  unitPriceKobo       BigInt   @map("unit_price_kobo")
+  lineTotalKobo       BigInt   @map("line_total_kobo")
+  /// ok | removed (item unavailable, refunded) | substituted (replaced by a same-or-cheaper item; the difference refunded)
+  status              String   @default("ok") @db.VarChar(12)
+  substituteName      String?  @map("substitute_name") @db.VarChar(220)
+  substituteVariantId String?  @map("substitute_variant_id") @db.Uuid
+  refundKobo          BigInt   @default(0) @map("refund_kobo")
+  order               Order    @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: Cascade)
 
   @@unique([tenantId, id])
   @@index([tenantId, orderId])

@@ -286,12 +286,16 @@ export class DispatchService {
 
   /** Revenue is recognised at delivery (T22): release the prepayment (or the courier's cash) into payables and revenue. */
   private async postCompletion(tx: Tx, orderId: string, courierId: string, at: Date) {
-    const o = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { tenantId: true, quoteId: true, merchantId: true, paymentMethod: true, currency: true } });
+    const o = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { tenantId: true, quoteId: true, merchantId: true, paymentMethod: true, currency: true, itemRefundKobo: true } });
     const quote = await tx.priceQuote.findUniqueOrThrow({ where: { id: o.quoteId }, select: { breakdown: true } });
     const d = await tx.delivery.findFirstOrThrow({ where: { orderId }, select: { earningKobo: true } });
     const s = await dispatchSettings(tx);
-    const q = (quote.breakdown as unknown as { quote: Quote }).quote;
-    const split = splitOrder(q, { rateBps: s.commissionBps, fixed: 0, vatBps: s.commissionVatBps }, Number(d.earningKobo));
+    const quoted = (quote.breakdown as unknown as { quote: Quote }).quote;
+    // Items the store could not supply were refunded: the merchant is paid (and commissioned) on what was delivered.
+    const refunded = Number(o.itemRefundKobo);
+    const q: Quote = refunded ? { ...quoted, subtotal: quoted.subtotal - refunded, total: quoted.total - refunded } : quoted;
+    const merchant = await tx.merchant.findUniqueOrThrow({ where: { id: o.merchantId }, select: { commissionBps: true } });
+    const split = splitOrder(q, { rateBps: merchant.commissionBps ?? s.commissionBps, fixed: 0, vatBps: s.commissionVatBps }, Number(d.earningKobo));
     await this.ledger.post(tx, {
       tenantId: o.tenantId, type: 'order.completed', refType: 'order', refId: orderId, idempotencyKey: `order.completed:${orderId}`,
       currency: o.currency, postings: orderCompletionPostings(q, split, o.paymentMethod === 'cod' ? 'cod' : 'online'),

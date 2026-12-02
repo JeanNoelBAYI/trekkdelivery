@@ -71,7 +71,7 @@ export class PaymentsService {
       // Paid after the order failed or was cancelled: give the money back.
       const refund = await this.recordRefund(tx, order, fresh, 'Paid after the order was closed');
       if (orderMachine.can(order.status, 'start_refund', 'system')) await transition(tx, order, 'start_refund', 'system', { at: now });
-      return { outcome: 'late_payment_refunded', refunds: [refund] };
+      return { outcome: 'late_payment_refunded', refunds: refund ? [refund] : [] };
     }
 
     if (['failed', 'abandoned', 'reversed'].includes(v.status) && fresh.status === 'pending') {
@@ -82,12 +82,24 @@ export class PaymentsService {
     return { outcome: `ignored_${v.status}`, refunds: [] };
   }
 
-  /** Records a full refund of a captured payment (inside the caller's transaction). */
-  async recordRefund(tx: Tx, order: OrderRef, payment: Payment, reason: string): Promise<PendingRefund> {
+  /** Money of a captured payment not yet refunded (pending and processed refunds count; failed ones will be retried). */
+  async refundable(tx: Tx, payment: Payment): Promise<bigint> {
+    const done = await tx.refund.aggregate({ where: { paymentId: payment.id }, _sum: { amountKobo: true } });
+    return payment.amountKobo - (done._sum.amountKobo ?? 0n);
+  }
+
+  /**
+   * Records a refund of a captured payment (inside the caller's transaction): the given amount (partial, e.g. an
+   * unavailable item) or, by default, everything not refunded yet. Returns null when nothing is left to refund.
+   */
+  async recordRefund(tx: Tx, order: OrderRef, payment: Payment, reason: string, amountKobo?: bigint): Promise<PendingRefund | null> {
+    const left = await this.refundable(tx, payment);
+    const amount = amountKobo === undefined ? left : (amountKobo < left ? amountKobo : left);
+    if (amount <= 0n) return null;
     const r = await tx.refund.create({
-      data: { tenantId: order.tenantId, orderId: order.id, paymentId: payment.id, amountKobo: payment.amountKobo, reason },
+      data: { tenantId: order.tenantId, orderId: order.id, paymentId: payment.id, amountKobo: amount, reason },
     });
-    return { refundId: r.id, reference: payment.reference, amountKobo: Number(payment.amountKobo) };
+    return { refundId: r.id, reference: payment.reference, amountKobo: Number(amount) };
   }
 
   /** Sends recorded refunds to Paystack after the transaction committed. A failure stays visible as a failed refund. */
@@ -142,7 +154,7 @@ export class PaymentsService {
       // Never trust the webhook body alone: confirm with the verify API (amount, currency, status).
       else outcome = await this.verifyAndApply(payment);
     } else if (type === 'refund.processed' || type === 'refund.failed') {
-      outcome = await this.applyRefundEvent(String(data['transaction_reference'] ?? ''), type === 'refund.processed');
+      outcome = await this.applyRefundEvent(String(data['transaction_reference'] ?? ''), type === 'refund.processed', data['id'] === undefined ? null : String(data['id']));
     }
     await this.db.inTenant((tx) => tx.webhookEvent.updateMany({
       where: { provider: 'paystack', eventKey }, data: { processedAt: this.clock.now(), outcome },
@@ -150,12 +162,15 @@ export class PaymentsService {
     return { received: true, duplicate: false };
   }
 
-  private async applyRefundEvent(reference: string, processed: boolean): Promise<string> {
+  /** Matches the refund by Paystack's refund id when known (several partial refunds per payment), else the oldest open one. */
+  private async applyRefundEvent(reference: string, processed: boolean, providerRefundId: string | null): Promise<string> {
     const now = this.clock.now();
     return this.db.inTenant(async (tx) => {
       const payment = await tx.payment.findUnique({ where: { reference } });
       if (!payment) return 'unknown_reference';
-      const refund = await tx.refund.findFirst({ where: { paymentId: payment.id, status: { in: ['pending', 'failed'] } }, orderBy: { createdAt: 'asc' } });
+      const open = { paymentId: payment.id, status: { in: ['pending', 'failed'] as Array<'pending' | 'failed'> } };
+      const refund = (providerRefundId ? await tx.refund.findFirst({ where: { ...open, providerRef: providerRefundId } }) : null)
+        ?? await tx.refund.findFirst({ where: open, orderBy: { createdAt: 'asc' } });
       if (!refund) return 'no_open_refund';
       const order = (await lockOrder(tx, payment.orderId))!;
       await tx.refund.update({ where: { id: refund.id }, data: processed ? { status: 'processed', processedAt: now } : { status: 'failed' } });

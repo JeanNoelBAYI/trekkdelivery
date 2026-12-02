@@ -1259,6 +1259,96 @@
         }
       }
     },
+    "/admin/merchants/{id}/commission": {
+      "put": {
+        "operationId": "adminSetMerchantCommission",
+        "summary": "Commission for one store (null: tenant default)",
+        "tags": [
+          "Admin: merchants"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "commission.manage",
+        "x-permission-description": "Set commission rules",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MerchantCommissionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantCommission"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/merchants/{id}/status": {
       "post": {
         "operationId": "adminSetMerchantStatus",
@@ -5837,6 +5927,91 @@
         }
       }
     },
+    "/merchant/applications": {
+      "post": {
+        "operationId": "applyAsMerchant",
+        "summary": "Apply to sell: creates the store (in review), its first branch, and makes you its owner",
+        "description": "Sign in again (or refresh) to act for the new store. Approval needs hours, a menu and a bank account.",
+        "tags": [
+          "Merchant portal"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "me.update",
+        "x-permission-description": "Update own profile, addresses and devices",
+        "x-error-codes": [
+          "ALREADY_APPLIED",
+          "BRANCH_OUTSIDE_CITY",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MerchantApplicationInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantApplication"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/merchant/branches/{id}": {
       "patch": {
         "operationId": "updateMyBranch",
@@ -6278,6 +6453,254 @@
         }
       }
     },
+    "/merchant/merchants/{id}/application": {
+      "get": {
+        "operationId": "getMerchantApplication",
+        "summary": "Review status and what is still needed",
+        "tags": [
+          "Merchant portal"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "merchant.read.own",
+        "x-permission-description": "Read own merchant, branches and dashboard",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantApplication"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/merchant/merchants/{id}/bank": {
+      "get": {
+        "operationId": "getMerchantBank",
+        "summary": "Settlement bank account (last 4 digits)",
+        "tags": [
+          "Merchant portal"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "merchant.finance.read.own",
+        "x-permission-description": "Read own sales, commissions and settlements",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantBank"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "setMerchantBank",
+        "summary": "Set the settlement bank account (stored encrypted)",
+        "tags": [
+          "Merchant portal"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "merchant.update.own",
+        "x-permission-description": "Edit store settings, hours, delivery radius",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MerchantBankInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantBank"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/merchant/merchants/{id}/catalog": {
       "get": {
         "operationId": "getManagedCatalog",
@@ -6331,6 +6754,96 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ManagedCatalog"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/merchant/merchants/{id}/catalog/import": {
+      "post": {
+        "operationId": "importMerchantCatalog",
+        "summary": "Import products from CSV (check first with dryRun)",
+        "tags": [
+          "Merchant portal"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "catalog.manage.own",
+        "x-permission-description": "Manage categories, products, variants, options, stock",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogImportInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogImportResult"
                 }
               }
             }
@@ -6422,6 +6935,97 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ManagedCategory"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/merchant/merchants/{id}/dashboard": {
+      "get": {
+        "operationId": "getMerchantDashboard",
+        "summary": "Orders, sales, prep time, cancellations, rating, top items",
+        "tags": [
+          "Merchant portal"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 90
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "merchant.read.own",
+        "x-permission-description": "Read own merchant, branches and dashboard",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantDashboard"
                 }
               }
             }
@@ -6604,6 +7208,108 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ManagedProduct"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/merchant/merchants/{id}/statement": {
+      "get": {
+        "operationId": "getMerchantStatement",
+        "summary": "Delivered orders with commission and net, from the ledger",
+        "tags": [
+          "Merchant portal"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "description": "YYYY-MM-DD, Lagos time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "description": "YYYY-MM-DD inclusive"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "merchant.finance.read.own",
+        "x-permission-description": "Read own sales, commissions and settlements",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantStatement"
                 }
               }
             }
@@ -6887,6 +7593,110 @@
           "RATE_LIMITED",
           "INTERNAL"
         ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/merchant/orders/{id}/items/{itemId}/unavailable": {
+      "post": {
+        "operationId": "merchantItemUnavailable",
+        "summary": "An item is out: refund it or send a same-or-cheaper substitute",
+        "description": "After accepting, before pickup. Card payments are partly refunded; for cash on delivery the courier collects less.",
+        "tags": [
+          "Merchant portal"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "order.transition.merchant",
+        "x-permission-description": "Accept, reject, prepare, mark ready",
+        "x-error-codes": [
+          "ITEM_CHANGE_NOT_ALLOWED",
+          "ITEM_ALREADY_CHANGED",
+          "LAST_ITEM",
+          "SUBSTITUTE_INVALID",
+          "SUBSTITUTE_TOO_EXPENSIVE",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemUnavailableInput"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -9564,6 +10374,84 @@
           "method"
         ]
       },
+      "CatalogImportInput": {
+        "type": "object",
+        "properties": {
+          "csv": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500000,
+            "description": "Header row: category,name,variant,price,description,sold_by,available. Price in naira (e.g. 2500 or 2500.50)"
+          },
+          "dryRun": {
+            "default": true,
+            "description": "Check only; nothing is saved",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "csv"
+        ]
+      },
+      "CatalogImportResult": {
+        "type": "object",
+        "properties": {
+          "dryRun": {
+            "type": "boolean"
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "productsCreated": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "productsUpdated": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "categoriesCreated": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "row": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "row",
+                "message"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Nothing is saved while there are errors"
+          }
+        },
+        "required": [
+          "dryRun",
+          "rows",
+          "productsCreated",
+          "productsUpdated",
+          "categoriesCreated",
+          "errors"
+        ],
+        "additionalProperties": false
+      },
       "CatalogProduct": {
         "type": "object",
         "properties": {
@@ -11349,6 +12237,28 @@
         ],
         "additionalProperties": false
       },
+      "ItemUnavailableInput": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "refund",
+              "substitute"
+            ],
+            "description": "refund: remove the item and refund it; substitute: send another item of the same or lower price, refund the difference"
+          },
+          "substituteVariantId": {
+            "description": "Required to substitute: a variant from the same store",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
       "JobStepInput": {
         "type": "object",
         "properties": {
@@ -11757,6 +12667,183 @@
           "reason"
         ]
       },
+      "MerchantApplication": {
+        "type": "object",
+        "properties": {
+          "merchantId": {
+            "type": "string"
+          },
+          "branchId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "pending",
+              "approved",
+              "suspended"
+            ]
+          },
+          "nextSteps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What is still needed before approval"
+          }
+        },
+        "required": [
+          "merchantId",
+          "branchId",
+          "status",
+          "nextSteps"
+        ],
+        "additionalProperties": false
+      },
+      "MerchantApplicationInput": {
+        "type": "object",
+        "properties": {
+          "brandName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "legalName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 200
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "food",
+              "grocery",
+              "pharmacy",
+              "retail"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "cacNumber": {
+            "type": "string",
+            "pattern": "^((RC|BN|IT) ?)?\\d{5,8}$"
+          },
+          "tin": {
+            "type": "string",
+            "pattern": "^\\d{8,12}(-\\d{4})?$"
+          },
+          "branch": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 80
+              },
+              "address": {
+                "type": "string",
+                "minLength": 5,
+                "maxLength": 300
+              },
+              "location": {
+                "$ref": "#/components/schemas/PointInput"
+              },
+              "phone": {
+                "type": "string",
+                "minLength": 7,
+                "maxLength": 20
+              },
+              "prepTimeMin": {
+                "default": 20,
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 120
+              },
+              "minOrder": {
+                "default": 0,
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000000000,
+                "description": "Minor units in the tenant currency (kobo for NGN)"
+              },
+              "deliveryRadiusM": {
+                "default": 5000,
+                "type": "integer",
+                "minimum": 500,
+                "maximum": 30000
+              }
+            },
+            "required": [
+              "name",
+              "address",
+              "location",
+              "phone"
+            ]
+          }
+        },
+        "required": [
+          "brandName",
+          "legalName",
+          "category",
+          "cacNumber",
+          "branch"
+        ]
+      },
+      "MerchantBank": {
+        "type": "object",
+        "properties": {
+          "bankCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "accountLast4": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "accountName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "bankCode",
+          "accountLast4",
+          "accountName"
+        ],
+        "additionalProperties": false
+      },
+      "MerchantBankInput": {
+        "type": "object",
+        "properties": {
+          "bankCode": {
+            "type": "string",
+            "pattern": "^\\d{3,6}$"
+          },
+          "accountNumber": {
+            "type": "string",
+            "pattern": "^\\d{10}$"
+          },
+          "accountName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "bankCode",
+          "accountNumber",
+          "accountName"
+        ]
+      },
       "MerchantCard": {
         "type": "object",
         "properties": {
@@ -11825,6 +12912,172 @@
           "branch"
         ],
         "additionalProperties": false
+      },
+      "MerchantCommission": {
+        "type": "object",
+        "properties": {
+          "commissionBps": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "commissionBps"
+        ],
+        "additionalProperties": false
+      },
+      "MerchantCommissionInput": {
+        "type": "object",
+        "properties": {
+          "commissionBps": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: the tenant default"
+          }
+        },
+        "required": [
+          "commissionBps"
+        ]
+      },
+      "MerchantDashboard": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "orders": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Orders received (paid or cash), any outcome"
+          },
+          "delivered": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "cancelled": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Rejected or cancelled by the store or the customer"
+          },
+          "cancellationRate": {
+            "type": "number",
+            "description": "0..1"
+          },
+          "pendingNow": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Waiting for you to accept right now"
+          },
+          "inProgressNow": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "gross": {
+            "description": "Item sales of delivered orders, after item refunds",
+            "$ref": "#/components/schemas/Money"
+          },
+          "avgPrepMinutes": {
+            "description": "Accepted → picked up",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "rating": {
+            "type": "object",
+            "properties": {
+              "average": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "count": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "average",
+              "count"
+            ],
+            "additionalProperties": false
+          },
+          "topItems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "sales": {
+                  "$ref": "#/components/schemas/Money"
+                }
+              },
+              "required": [
+                "name",
+                "quantity",
+                "sales"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "days",
+          "orders",
+          "delivered",
+          "cancelled",
+          "cancellationRate",
+          "pendingNow",
+          "inProgressNow",
+          "gross",
+          "avgPrepMinutes",
+          "rating",
+          "topItems"
+        ],
+        "additionalProperties": false
+      },
+      "MerchantDashboardQuery": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "default": 7,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
+          }
+        }
       },
       "MerchantDetail": {
         "type": "object",
@@ -12076,6 +13329,12 @@
             "type": "string",
             "minLength": 3,
             "maxLength": 300
+          },
+          "prepTimeMin": {
+            "description": "merchant_accept: minutes until ready (default: the branch prep time). Couriers are timed to it",
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 120
           }
         },
         "required": [
@@ -12121,6 +13380,131 @@
           "data"
         ],
         "additionalProperties": false
+      },
+      "MerchantStatement": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "description": "ISO-8601 UTC"
+                },
+                "orderNumber": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "paymentMethod": {
+                  "type": "string"
+                },
+                "items": {
+                  "description": "Item sales after item refunds",
+                  "$ref": "#/components/schemas/Money"
+                },
+                "storeDiscount": {
+                  "description": "Promotions funded by the store",
+                  "$ref": "#/components/schemas/Money"
+                },
+                "commission": {
+                  "description": "Platform commission including its VAT",
+                  "$ref": "#/components/schemas/Money"
+                },
+                "net": {
+                  "description": "Owed to the store for this order (negative: the store owes the platform)",
+                  "$ref": "#/components/schemas/Money"
+                }
+              },
+              "required": [
+                "date",
+                "orderNumber",
+                "paymentMethod",
+                "items",
+                "storeDiscount",
+                "commission",
+                "net"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "orders": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "items": {
+                "$ref": "#/components/schemas/Money"
+              },
+              "storeDiscount": {
+                "$ref": "#/components/schemas/Money"
+              },
+              "commission": {
+                "$ref": "#/components/schemas/Money"
+              },
+              "net": {
+                "$ref": "#/components/schemas/Money"
+              }
+            },
+            "required": [
+              "orders",
+              "items",
+              "storeDiscount",
+              "commission",
+              "net"
+            ],
+            "additionalProperties": false
+          },
+          "balance": {
+            "description": "All-time amount owed to the store and not yet settled",
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "currency",
+          "lines",
+          "totals",
+          "balance"
+        ],
+        "additionalProperties": false,
+        "description": "From the ledger: one line per delivered order"
+      },
+      "MerchantStatementQuery": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "YYYY-MM-DD, Lagos time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "YYYY-MM-DD inclusive"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
       },
       "Money": {
         "type": "object",
@@ -12591,6 +13975,27 @@
                 },
                 "lineTotal": {
                   "$ref": "#/components/schemas/Money"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "ok",
+                    "removed",
+                    "substituted"
+                  ],
+                  "description": "removed: the store did not have it (refunded); substituted: replaced, difference refunded"
+                },
+                "substituteName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "refund": {
+                  "$ref": "#/components/schemas/Money"
                 }
               },
               "required": [
@@ -12600,10 +14005,22 @@
                 "options",
                 "note",
                 "unitPrice",
-                "lineTotal"
+                "lineTotal",
+                "id",
+                "status",
+                "substituteName",
+                "refund"
               ],
               "additionalProperties": false
             }
+          },
+          "itemRefund": {
+            "description": "Items the store could not supply",
+            "$ref": "#/components/schemas/Money"
+          },
+          "amountDue": {
+            "description": "What the order finally costs: total minus item refunds (cash to collect for cash on delivery)",
+            "$ref": "#/components/schemas/Money"
           },
           "subtotal": {
             "$ref": "#/components/schemas/Money"
@@ -12955,6 +14372,8 @@
           "merchant",
           "branch",
           "items",
+          "itemRefund",
+          "amountDue",
           "subtotal",
           "deliveryFee",
           "serviceFee",

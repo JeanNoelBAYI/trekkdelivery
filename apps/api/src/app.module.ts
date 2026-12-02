@@ -37,6 +37,8 @@ import { TenantSecrets } from './payments/tenant-secrets';
 import { AdminDispatchController, CourierController, DispatchTimer } from './dispatch/dispatch.controller';
 import { CouriersService } from './dispatch/couriers.service';
 import { DispatchService } from './dispatch/dispatch.service';
+import { AdminCommissionController, PortalController } from './merchant-portal/portal.controller';
+import { PortalService } from './merchant-portal/portal.service';
 import { PrivacyController, ReviewsController, SupportController } from './engagement/engagement.controller';
 import { EngagementService } from './engagement/engagement.service';
 import { AdminLedgerController } from './ledger/ledger.controller';
@@ -79,7 +81,7 @@ export class AppModule implements NestModule {
         DiscoveryController, MerchantPortalController, AdminMerchantsController,
         CartController, AdminPricingController, AdminPromotionsController,
         OrdersController, MerchantOrdersController, AdminOrdersController, WebhooksController, AdminLedgerController,
-        ReviewsController, SupportController, PrivacyController, CourierController, AdminDispatchController,
+        ReviewsController, SupportController, PrivacyController, CourierController, AdminDispatchController, PortalController, AdminCommissionController,
         ...(a.extraControllers ?? []),
       ],
       providers: [
@@ -100,7 +102,7 @@ export class AppModule implements NestModule {
         CartService,
         TenantSecrets,
         LedgerService,
-        EngagementService, CouriersService, DispatchService, DispatchTimer,
+        EngagementService, CouriersService, DispatchService, DispatchTimer, PortalService,
         PaymentsService,
         OrdersService,
         GeoService,

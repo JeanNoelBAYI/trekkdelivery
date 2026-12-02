@@ -132,7 +132,11 @@ export function OrderScreen({ route, navigation }: ScreenProps<'Order'>) {
       <Card title={o.merchant.brandName}>
         <Body muted>{o.branch.name}</Body>
         {o.items.map((i, n) => (
-          <Line key={n} label={`${i.quantity} × ${i.name}${i.options.length ? ` (${i.options.join(', ')})` : ''}`} value={money(i.lineTotal)} />
+          <View key={n} style={{ gap: 2 }}>
+            <Line label={`${i.quantity} × ${i.name}${i.options.length ? ` (${i.options.join(', ')})` : ''}`} value={money(i.lineTotal)} muted={i.status !== 'ok'} />
+            {i.status === 'removed' ? <Body muted>Not available: refunded {money(i.refund)}</Body> : null}
+            {i.status === 'substituted' ? <Body muted>Replaced with {i.substituteName}{i.refund.amount ? `: ${money(i.refund)} refunded` : ''}</Body> : null}
+          </View>
         ))}
         <Line label="Items" value={money(o.subtotal)} muted />
         <Line label="Delivery" value={money(o.deliveryFee)} muted />
@@ -141,7 +145,9 @@ export function OrderScreen({ route, navigation }: ScreenProps<'Order'>) {
         <Line label="VAT on fees" value={money(o.feeVat)} muted />
         {o.tip.amount ? <Line label="Rider tip" value={money(o.tip)} muted /> : null}
         {o.discount.amount ? <Line label="Discount" value={`−${money(o.discount)}`} /> : null}
-        <Line label="Total" value={money(o.total)} strong />
+        <Line label="Total" value={money(o.total)} strong={!o.itemRefund.amount} muted={!!o.itemRefund.amount} />
+        {o.itemRefund.amount ? <Line label="Refunded items" value={`−${money(o.itemRefund)}`} /> : null}
+        {o.itemRefund.amount ? <Line label={o.payment?.method === 'cod' ? 'Pay the rider' : 'Final total'} value={money(o.amountDue)} strong /> : null}
         <Body muted>{o.payment?.method === 'cod' ? 'Cash on delivery' : `Card · ${o.payment?.status === 'succeeded' ? 'paid' : (o.payment?.status ?? 'not paid')}`}</Body>
       </Card>
 

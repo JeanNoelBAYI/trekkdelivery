@@ -217,6 +217,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/merchants/{id}/commission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Commission for one store (null: tenant default) */
+        put: operations["adminSetMerchantCommission"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/merchants/{id}/status": {
         parameters: {
             query?: never;
@@ -1051,6 +1068,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/merchant/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply to sell: creates the store (in review), its first branch, and makes you its owner
+         * @description Sign in again (or refresh) to act for the new store. Approval needs hours, a menu and a bank account.
+         */
+        post: operations["applyAsMerchant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/merchant/branches/{id}": {
         parameters: {
             query?: never;
@@ -1136,6 +1173,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/merchant/merchants/{id}/application": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Review status and what is still needed */
+        get: operations["getMerchantApplication"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/merchants/{id}/bank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Settlement bank account (last 4 digits) */
+        get: operations["getMerchantBank"];
+        /** Set the settlement bank account (stored encrypted) */
+        put: operations["setMerchantBank"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/merchant/merchants/{id}/catalog": {
         parameters: {
             query?: never;
@@ -1153,6 +1225,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/merchant/merchants/{id}/catalog/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import products from CSV (check first with dryRun) */
+        post: operations["importMerchantCatalog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/merchant/merchants/{id}/categories": {
         parameters: {
             query?: never;
@@ -1164,6 +1253,23 @@ export interface paths {
         put?: never;
         /** Add a menu section */
         post: operations["createCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/merchants/{id}/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Orders, sales, prep time, cancellations, rating, top items */
+        get: operations["getMerchantDashboard"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1198,6 +1304,23 @@ export interface paths {
         put?: never;
         /** Add a product with its variants and choices */
         post: operations["createProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/merchants/{id}/statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Delivered orders with commission and net, from the ledger */
+        get: operations["getMerchantStatement"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1249,6 +1372,26 @@ export interface paths {
         get: operations["getMerchantOrder"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/merchant/orders/{id}/items/{itemId}/unavailable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * An item is out: refund it or send a same-or-cheaper substitute
+         * @description After accepting, before pickup. Card payments are partly refunded; for cash on delivery the courier collects less.
+         */
+        post: operations["merchantItemUnavailable"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1773,6 +1916,27 @@ export interface components {
             method: "bank_transfer" | "cash_office" | "pos";
             reference?: string;
         };
+        CatalogImportInput: {
+            /** @description Header row: category,name,variant,price,description,sold_by,available. Price in naira (e.g. 2500 or 2500.50) */
+            csv: string;
+            /**
+             * @description Check only; nothing is saved
+             * @default true
+             */
+            dryRun?: boolean;
+        };
+        CatalogImportResult: {
+            dryRun: boolean;
+            rows: number;
+            productsCreated: number;
+            productsUpdated: number;
+            categoriesCreated: number;
+            /** @description Nothing is saved while there are errors */
+            errors: {
+                row: number;
+                message: string;
+            }[];
+        };
         CatalogProduct: {
             id: string;
             name: string;
@@ -2177,6 +2341,18 @@ export interface components {
             available: boolean;
             qty: number | null;
         };
+        ItemUnavailableInput: {
+            /**
+             * @description refund: remove the item and refund it; substitute: send another item of the same or lower price, refund the difference
+             * @enum {string}
+             */
+            action: "refund" | "substitute";
+            /**
+             * Format: uuid
+             * @description Required to substitute: a variant from the same store
+             */
+            substituteVariantId?: string;
+        };
         JobStepInput: {
             /** @enum {string} */
             step: "arrived_pickup" | "picked_up" | "arrived_dropoff" | "delivered" | "failed" | "release";
@@ -2266,6 +2442,48 @@ export interface components {
             courierId: string;
             reason: string;
         };
+        MerchantApplication: {
+            merchantId: string;
+            branchId: string;
+            /** @enum {string} */
+            status: "draft" | "pending" | "approved" | "suspended";
+            /** @description What is still needed before approval */
+            nextSteps: string[];
+        };
+        MerchantApplicationInput: {
+            brandName: string;
+            legalName: string;
+            /** @enum {string} */
+            category: "food" | "grocery" | "pharmacy" | "retail";
+            description?: string;
+            cacNumber: string;
+            tin?: string;
+            branch: {
+                name: string;
+                address: string;
+                location: components["schemas"]["PointInput"];
+                phone: string;
+                /** @default 20 */
+                prepTimeMin?: number;
+                /**
+                 * @description Minor units in the tenant currency (kobo for NGN)
+                 * @default 0
+                 */
+                minOrder?: number;
+                /** @default 5000 */
+                deliveryRadiusM?: number;
+            };
+        };
+        MerchantBank: {
+            bankCode: string | null;
+            accountLast4: string | null;
+            accountName: string | null;
+        };
+        MerchantBankInput: {
+            bankCode: string;
+            accountNumber: string;
+            accountName: string;
+        };
         MerchantCard: {
             id: string;
             brandName: string;
@@ -2281,6 +2499,43 @@ export interface components {
             };
             /** @description Nearest branch that delivers to the point */
             branch: components["schemas"]["BranchSummary"];
+        };
+        MerchantCommission: {
+            commissionBps: number | null;
+        };
+        MerchantCommissionInput: {
+            /** @description Null: the tenant default */
+            commissionBps: number | null;
+        };
+        MerchantDashboard: {
+            days: number;
+            /** @description Orders received (paid or cash), any outcome */
+            orders: number;
+            delivered: number;
+            /** @description Rejected or cancelled by the store or the customer */
+            cancelled: number;
+            /** @description 0..1 */
+            cancellationRate: number;
+            /** @description Waiting for you to accept right now */
+            pendingNow: number;
+            inProgressNow: number;
+            /** @description Item sales of delivered orders, after item refunds */
+            gross: components["schemas"]["Money"];
+            /** @description Accepted → picked up */
+            avgPrepMinutes: number | null;
+            rating: {
+                average: number | null;
+                count: number;
+            };
+            topItems: {
+                name: string;
+                quantity: number;
+                sales: components["schemas"]["Money"];
+            }[];
+        };
+        MerchantDashboardQuery: {
+            /** @default 7 */
+            days?: number;
         };
         MerchantDetail: {
             id: string;
@@ -2337,6 +2592,8 @@ export interface components {
             event: "merchant_accept" | "merchant_reject" | "start_preparing" | "mark_ready" | "merchant_cancel";
             /** @description Required to reject or cancel */
             reason?: string;
+            /** @description merchant_accept: minutes until ready (default: the branch prep time). Couriers are timed to it */
+            prepTimeMin?: number;
         };
         MerchantReviews: {
             /** @description Store rating from customers of delivered orders (hidden reviews excluded) */
@@ -2347,6 +2604,47 @@ export interface components {
             };
             /** @description Most recent first. Reviews carry no customer details */
             data: components["schemas"]["Review"][];
+        };
+        /** @description From the ledger: one line per delivered order */
+        MerchantStatement: {
+            from: string;
+            to: string;
+            currency: string;
+            lines: {
+                /** @description ISO-8601 UTC */
+                date: string;
+                orderNumber: number;
+                paymentMethod: string;
+                /** @description Item sales after item refunds */
+                items: components["schemas"]["Money"];
+                /** @description Promotions funded by the store */
+                storeDiscount: components["schemas"]["Money"];
+                /** @description Platform commission including its VAT */
+                commission: components["schemas"]["Money"];
+                /** @description Owed to the store for this order (negative: the store owes the platform) */
+                net: components["schemas"]["Money"];
+            }[];
+            totals: {
+                orders: number;
+                items: components["schemas"]["Money"];
+                storeDiscount: components["schemas"]["Money"];
+                commission: components["schemas"]["Money"];
+                net: components["schemas"]["Money"];
+            };
+            /** @description All-time amount owed to the store and not yet settled */
+            balance: components["schemas"]["Money"];
+        };
+        MerchantStatementQuery: {
+            /**
+             * Format: date
+             * @description YYYY-MM-DD, Lagos time
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description YYYY-MM-DD inclusive
+             */
+            to: string;
         };
         Money: {
             /** @description Minor units, e.g. kobo: 150000 = ₦1,500.00 */
@@ -2457,7 +2755,19 @@ export interface components {
                 note: string | null;
                 unitPrice: components["schemas"]["Money"];
                 lineTotal: components["schemas"]["Money"];
+                id: string;
+                /**
+                 * @description removed: the store did not have it (refunded); substituted: replaced, difference refunded
+                 * @enum {string}
+                 */
+                status: "ok" | "removed" | "substituted";
+                substituteName: string | null;
+                refund: components["schemas"]["Money"];
             }[];
+            /** @description Items the store could not supply */
+            itemRefund: components["schemas"]["Money"];
+            /** @description What the order finally costs: total minus item refunds (cash to collect for cash on delivery) */
+            amountDue: components["schemas"]["Money"];
             subtotal: components["schemas"]["Money"];
             deliveryFee: components["schemas"]["Money"];
             serviceFee: components["schemas"]["Money"];
@@ -3859,6 +4169,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyBranch"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminSetMerchantCommission: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MerchantCommissionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerchantCommission"];
                 };
             };
             /** @description Client error. See `code` and x-error-codes. */
@@ -6362,6 +6719,51 @@ export interface operations {
             };
         };
     };
+    applyAsMerchant: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MerchantApplicationInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerchantApplication"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     updateMyBranch: {
         parameters: {
             query?: never;
@@ -6592,6 +6994,139 @@ export interface operations {
             };
         };
     };
+    getMerchantApplication: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerchantApplication"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getMerchantBank: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerchantBank"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    setMerchantBank: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MerchantBankInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerchantBank"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     getManagedCatalog: {
         parameters: {
             query?: never;
@@ -6613,6 +7148,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ManagedCatalog"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    importMerchantCatalog: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogImportInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogImportResult"];
                 };
             };
             /** @description Client error. See `code` and x-error-codes. */
@@ -6660,6 +7242,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ManagedCategory"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getMerchantDashboard: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerchantDashboard"];
                 };
             };
             /** @description Client error. See `code` and x-error-codes. */
@@ -6754,6 +7381,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ManagedProduct"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getMerchantStatement: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MerchantStatement"];
                 };
             };
             /** @description Client error. See `code` and x-error-codes. */
@@ -6881,6 +7554,54 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    merchantItemUnavailable: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemUnavailableInput"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {

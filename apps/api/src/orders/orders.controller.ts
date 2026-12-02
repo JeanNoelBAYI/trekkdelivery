@@ -7,7 +7,7 @@ import { Can, CurrentPrincipal, Public } from '../identity/decorators';
 import { Contract, ValidBody, ValidQuery } from '../openapi/contract';
 import { PaymentsService } from '../payments/payments.service';
 import {
-  CancelOrderBody, MerchantTransitionBody, OrderListSchema, OrderQuery, OrderSchema, PaymentSettingsBody, PaymentSettingsSchema,
+  CancelOrderBody, MerchantTransitionBody, ItemUnavailableBody, OrderListSchema, OrderQuery, OrderSchema, PaymentSettingsBody, PaymentSettingsSchema,
   PaystackKeysBody, PlaceOrderBody, WebhookAckSchema,
 } from './orders.contracts';
 import { OrdersService } from './orders.service';
@@ -93,7 +93,18 @@ export class MerchantOrdersController {
     body: MerchantTransitionBody, response: { status: 200, schema: OrderSchema }, errors: ['ORDER_INVALID_TRANSITION'],
   })
   transition(@CurrentPrincipal() p: Principal, @Param('id', uuid()) id: string, @ValidBody() b: z.infer<typeof MerchantTransitionBody>) {
-    return this.orders.merchantTransition(p, id, b.event, b.reason);
+    return this.orders.merchantTransition(p, id, b.event, b.reason, b.prepTimeMin);
+  }
+
+  @Post(':id/items/:itemId/unavailable') @Can('order.transition.merchant') @HttpCode(200)
+  @Contract({
+    operationId: 'merchantItemUnavailable', tag: 'Merchant portal', summary: 'An item is out: refund it or send a same-or-cheaper substitute',
+    description: 'After accepting, before pickup. Card payments are partly refunded; for cash on delivery the courier collects less.',
+    body: ItemUnavailableBody, response: { status: 200, schema: OrderSchema },
+    errors: ['ITEM_CHANGE_NOT_ALLOWED', 'ITEM_ALREADY_CHANGED', 'LAST_ITEM', 'SUBSTITUTE_INVALID', 'SUBSTITUTE_TOO_EXPENSIVE'],
+  })
+  itemUnavailable(@CurrentPrincipal() p: Principal, @Param('id', uuid()) id: string, @Param('itemId', uuid()) itemId: string, @ValidBody() b: z.infer<typeof ItemUnavailableBody>) {
+    return this.orders.itemUnavailable(p, id, itemId, b.action, b.substituteVariantId);
   }
 }
 

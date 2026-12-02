@@ -21,7 +21,7 @@ let app: INestApplication;
 let doc: Record<string, any>;
 
 beforeAll(async () => {
-  app = await createApp(testEnv(), memoryAdapters(), { logger: false });
+  app = await createApp(testEnv(), memoryAdapters(), process.env.DEBUG_API ? {} : { logger: false });
   await app.init();
   doc = (await request(app.getHttpServer()).get('/v1/openapi.json').expect(200)).body;
 });
