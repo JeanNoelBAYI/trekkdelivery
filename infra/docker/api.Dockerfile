@@ -7,6 +7,9 @@ FROM node:22-bookworm-slim AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true
 RUN corepack enable && corepack prepare pnpm@9.15.9 --activate
 WORKDIR /repo
+# Amazon RDS certificate authorities: database connections are verified (sslmode=verify-full).
+RUN node -e "fetch('https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem').then(r=>{if(!r.ok)throw new Error(r.status);return r.text()}).then(t=>require('fs').writeFileSync('/opt/rds-ca.pem',t))"
+ENV NODE_EXTRA_CA_CERTS=/opt/rds-ca.pem RDS_CA_FILE=/opt/rds-ca.pem
 
 FROM base AS build
 COPY . .
@@ -23,6 +26,9 @@ CMD ["pnpm", "exec", "prisma", "migrate", "deploy"]
 
 FROM node:22-bookworm-slim AS runtime
 ENV NODE_ENV=production
+# Amazon RDS certificate authorities: database connections are verified (sslmode=verify-full).
+RUN node -e "fetch('https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem').then(r=>{if(!r.ok)throw new Error(r.status);return r.text()}).then(t=>require('fs').writeFileSync('/opt/rds-ca.pem',t))"
+ENV NODE_EXTRA_CA_CERTS=/opt/rds-ca.pem RDS_CA_FILE=/opt/rds-ca.pem
 WORKDIR /app
 COPY --from=build --chown=node:node /out/node_modules ./node_modules
 COPY --from=build --chown=node:node /out/package.json ./package.json

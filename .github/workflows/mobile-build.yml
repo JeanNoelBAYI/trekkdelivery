@@ -1,0 +1,44 @@
+name: Mobile build
+# Builds one company's customer or rider app on EAS (Expo's build service), run by hand from the Actions tab.
+# Needs the repository secret EXPO_TOKEN (an Expo access token of the account that owns the company's EAS project).
+on:
+  workflow_dispatch:
+    inputs:
+      tenant:
+        description: Company manifest in tenants/ (e.g. jino-express)
+        required: true
+      app:
+        description: customer or courier
+        type: choice
+        options: [customer, courier]
+        required: true
+      profile:
+        description: preview (installable test build) or production (store build)
+        type: choice
+        options: [preview, production]
+        default: preview
+      submit:
+        description: Submit a production build to the stores (internal testing track / TestFlight)
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Company build settings
+        env:
+          REQUIRE_COMPLETE: ${{ inputs.profile == 'production' && '1' || '0' }}
+        run: node scripts/mobile/tenant-env.mjs "${{ inputs.tenant }}" "${{ inputs.app }}" --github
+      - name: Build on EAS
+        working-directory: apps/${{ inputs.app }}-mobile
+        run: eas build --platform all --profile "${{ inputs.profile }}" --non-interactive --no-wait ${{ inputs.submit && inputs.profile == 'production' && '--auto-submit' || '' }}

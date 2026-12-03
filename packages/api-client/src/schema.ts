@@ -665,6 +665,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/staff/{id}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove a staff member’s access (signs them out everywhere) or restore it */
+        post: operations["adminSetStaffAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/staff/{id}/authenticator/reset": {
         parameters: {
             query?: never;
@@ -4195,6 +4212,10 @@ export interface components {
             status: "pending" | "approved" | "suspended";
             reason: string;
         };
+        StaffAccessRequest: {
+            active: boolean;
+            reason: string;
+        };
         StaffInvite: {
             staff: components["schemas"]["StaffMember"];
             /** @description The link that was emailed; share it another way if the email did not arrive */
@@ -6449,6 +6470,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffInvite"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminSetStaffAccess: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffAccessRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"];
                 };
             };
             /** @description Client error. See `code` and x-error-codes. */

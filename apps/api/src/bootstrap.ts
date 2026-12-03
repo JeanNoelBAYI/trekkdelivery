@@ -1,4 +1,4 @@
-import type { INestApplication } from '@nestjs/common';
+import { ConsoleLogger, type INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule, type Adapters } from './app.module';
@@ -11,7 +11,8 @@ export async function createApp(env: Env, adapters: Adapters, opts: { logger?: f
     bodyParser: false, // re-registered below with an explicit size limit
     rawBody: true, // webhook signatures are computed over the exact bytes received
     abortOnError: false, // throw setup errors to the caller (main logs and exits) instead of process.abort()
-    ...(opts.logger === false ? { logger: false } : {}),
+    // One JSON object per line outside development: CloudWatch filters and alarms read the level field.
+    ...(opts.logger === false ? { logger: false } : env.NODE_ENV === 'production' || env.NODE_ENV === 'staging' ? { logger: new ConsoleLogger({ json: true, colors: false }) } : {}),
   });
   app.disable('x-powered-by');
   app.set('trust proxy', 1); // behind the ALB: req.ip is the client, not the load balancer

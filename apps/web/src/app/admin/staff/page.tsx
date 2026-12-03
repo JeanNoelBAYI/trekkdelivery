@@ -46,6 +46,15 @@ export default function StaffPage() {
       setNotice(r.emailed ? { tone: 'success', text: `New invitation emailed to ${s.email}. The old link no longer works.` } : { tone: 'info', text: 'The email could not be sent. Share this link:', link: r.inviteUrl });
     } catch (e) { setNotice({ tone: 'danger', text: describe(e) }); }
   };
+  const setAccess = async (s: Staff, active: boolean) => {
+    const reason = window.prompt(active ? `Why restore ${s.name ?? s.email}'s access?` : `Why remove ${s.name ?? s.email}'s access? (for example: left the company)`) ?? '';
+    if (reason.trim().length < 3) return;
+    try {
+      await client.call(client.api.POST('/admin/staff/{id}/access', { params: { path: { id: s.id } }, body: { active, reason } }));
+      setNotice({ tone: 'success', text: active ? `${s.name ?? s.email} can sign in again.` : `${s.name ?? s.email} was signed out everywhere and can no longer sign in.` });
+      await load();
+    } catch (e) { setNotice({ tone: 'danger', text: describe(e) }); }
+  };
   const resetAuth = async (s: Staff) => {
     const reason = window.prompt(`Why reset ${s.name ?? s.email}'s authenticator? (for example: lost phone)`) ?? '';
     if (reason.trim().length < 3) return;
@@ -88,11 +97,14 @@ export default function StaffPage() {
                 <td className="pr-3">{s.email}</td>
                 <td className="pr-3">{s.roles.map(roleLabel).join(', ')}</td>
                 <td className="pr-3">
-                  {s.invitePending ? <Badge tone="info">Invited</Badge> : s.authenticator ? <Badge tone="success">Active</Badge> : <Badge tone="warning">No authenticator yet</Badge>}
+                  {s.status === 'suspended' ? <Badge tone="danger">Access removed</Badge> : s.invitePending ? <Badge tone="info">Invited</Badge> : s.authenticator ? <Badge tone="success">Active</Badge> : <Badge tone="warning">No authenticator yet</Badge>}
                 </td>
                 <td className="flex gap-2 py-2">
                   {s.invitePending ? <Button size="sm" variant="secondary" onClick={() => resend(s)}>Resend invitation</Button> : null}
-                  {s.authenticator ? <Button size="sm" variant="ghost" onClick={() => resetAuth(s)}>Reset authenticator</Button> : null}
+                  {s.authenticator && s.status !== 'suspended' ? <Button size="sm" variant="ghost" onClick={() => resetAuth(s)}>Reset authenticator</Button> : null}
+                  {s.status === 'suspended'
+                    ? <Button size="sm" variant="secondary" onClick={() => setAccess(s, true)}>Restore access</Button>
+                    : <Button size="sm" variant="ghost" onClick={() => setAccess(s, false)}>Remove access</Button>}
                 </td>
               </tr>
             ))}

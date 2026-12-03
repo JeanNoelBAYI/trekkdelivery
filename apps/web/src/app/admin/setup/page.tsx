@@ -120,15 +120,22 @@ function Branding({ run }: { run: Run }) {
   const { client } = useSession();
   const [name, setName] = useState('');
   const [color, setColor] = useState('#0F766E');
-  useEffect(() => { client.call(client.api.GET('/tenant')).then((t) => { setName(t.name); if (t.branding.primaryColor) setColor(t.branding.primaryColor); }).catch(() => undefined); }, [client]);
+  // Editable only once the current values are in: a late answer must never overwrite what the admin typed.
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    client.call(client.api.GET('/tenant'))
+      .then((t) => { setName(t.name); if (t.branding.primaryColor) setColor(t.branding.primaryColor); })
+      .catch(() => undefined)
+      .finally(() => setLoaded(true));
+  }, [client]);
   return (
     <Card title="Branding">
       <div className="flex flex-wrap items-end gap-3">
-        <TextField label="Brand name" value={name} onChange={(e) => setName(e.target.value)} />
+        <TextField label="Brand name" value={name} disabled={!loaded} onChange={(e) => setName(e.target.value)} />
         <label className="flex flex-col gap-1 text-sm font-medium text-text">Brand colour
-          <input type="color" aria-label="Brand colour" className="h-11 w-20 rounded-md border border-border-strong" value={color} onChange={(e) => setColor(e.target.value)} />
+          <input type="color" aria-label="Brand colour" className="h-11 w-20 rounded-md border border-border-strong" value={color} disabled={!loaded} onChange={(e) => setColor(e.target.value)} />
         </label>
-        <Button onClick={() => run(() => client.call(client.api.PUT('/admin/branding', { body: { name: name.trim(), primaryColor: color } })), 'Branding saved. Apps pick it up within a minute.')}>Save branding</Button>
+        <Button disabled={!loaded || name.trim().length < 2} onClick={() => run(() => client.call(client.api.PUT('/admin/branding', { body: { name: name.trim(), primaryColor: color } })), 'Branding saved. Apps pick it up within a minute.')}>Save branding</Button>
       </div>
     </Card>
   );

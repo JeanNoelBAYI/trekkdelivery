@@ -15,9 +15,12 @@ import { dojahFromEnv, termiiFromEnv } from './integrations/integrations.service
 import { DojahIdentityCheck, SandboxIdentityCheck, type DojahKeys } from './integrations/kyc';
 import { TermiiSmsSender, type TermiiKeys } from './integrations/sms';
 import { TenantSecrets } from './payments/tenant-secrets';
+import { createPlatformOwner } from './cli/create-platform-owner';
 
 async function main(): Promise<void> {
   const env = parseEnv(process.env);
+  // One-off commands (run as ECS tasks with a command override), then exit.
+  if (process.argv[2] === 'create-platform-owner') process.exit(await createPlatformOwner(env, process.argv[3], process.argv[4]));
   const db = Db.connect(env.DATABASE_URL, env.DB_POOL_MAX);
   const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 2, enableOfflineQueue: false });
   // Without Redis, rate-limited endpoints (OTP, logins, search) fail closed with a 503; everything else keeps serving.

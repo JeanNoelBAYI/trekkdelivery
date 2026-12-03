@@ -1,0 +1,8 @@
+{
+  "slug": "demo-lagos",
+  "name": "Trekk Demo",
+  "brandColor": "#0F7B5F",
+  "apiUrl": "https://api.staging.trekk.delivery",
+  "customer": { "appName": "Trekk Demo", "bundleId": "delivery.trekk.demo", "easProjectId": "" },
+  "courier": { "appName": "Trekk Demo Rider", "bundleId": "delivery.trekk.demo.rider", "easProjectId": "" }
+}

@@ -1,0 +1,17 @@
+{
+  "slug": "jino-express",
+  "name": "Jino Express",
+  "brandColor": "#E4572E",
+  "apiUrl": "TODO: https://api.<platform domain> once the production domain is chosen",
+  "icon": "./tenants/jino-express/icon.png",
+  "customer": {
+    "appName": "Jino Express",
+    "bundleId": "TODO: confirm with Jino Express, e.g. com.jinoexpress.app (permanent once published)",
+    "easProjectId": "TODO: create the project in the company's Expo account"
+  },
+  "courier": {
+    "appName": "Jino Express Rider",
+    "bundleId": "TODO: confirm with Jino Express, e.g. com.jinoexpress.rider (permanent once published)",
+    "easProjectId": "TODO: create the project in the company's Expo account"
+  }
+}

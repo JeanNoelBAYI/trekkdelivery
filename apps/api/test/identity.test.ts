@@ -279,3 +279,15 @@ describe('OTP', () => {
     expect(sms.sent.length).toBe(0);
   });
 });
+
+describe('connection settings from parts (AWS)', () => {
+  it('builds DATABASE_URL and REDIS_URL from separate values, escaping passwords', async () => {
+    const { withConnectionUrls } = await import('../src/config/env');
+    const s = withConnectionUrls({ DB_HOST: 'db.internal', DB_USER: 'trekk', DB_PASSWORD: 'p@ss:w/rd#1', DB_SSLMODE: 'verify-full', REDIS_HOST: 'redis.internal', REDIS_AUTH_TOKEN: 'tok/en' });
+    expect(s.DATABASE_URL).toBe('postgresql://trekk:p%40ss%3Aw%2Frd%231@db.internal:5432/trekk?sslmode=verify-full');
+    expect(s.REDIS_URL).toBe('rediss://:tok%2Fen@redis.internal:6379');
+    expect(new URL(s.DATABASE_URL!).password).toBe('p%40ss%3Aw%2Frd%231');
+    // An explicit URL always wins (local development, CI).
+    expect(withConnectionUrls({ DATABASE_URL: 'postgresql://a:b@h/x', DB_HOST: 'ignored', DB_USER: 'u', DB_PASSWORD: 'p' }).DATABASE_URL).toBe('postgresql://a:b@h/x');
+  });
+});

@@ -1,0 +1,60 @@
+name: Deploy
+# Staging: every commit on main after CI passes. Production: release tags (v*), after approval in the
+# "production" GitHub environment. AWS access through OIDC (no stored keys); inactive until the
+# environment variables below are set (docs/runbooks/first-deploy.md).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  push:
+    tags: ["v*"]
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.event_name == 'push' && 'production' || 'staging' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
+      github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment: ${{ github.event_name == 'push' && 'production' || 'staging' }}
+    env:
+      AWS_REGION: eu-west-2
+      ECR_API: ${{ vars.ECR_API }}
+      ECR_WEB: ${{ vars.ECR_WEB }}
+      API_URL: ${{ vars.API_URL }}
+      APP_URL: ${{ vars.APP_URL }}
+      TAG: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: Skip until AWS is set up for this environment
+        if: vars.AWS_DEPLOY_ROLE_ARN == ''
+        run: echo "AWS_DEPLOY_ROLE_ARN is not set for this environment; nothing to deploy." && exit 0
+      - uses: actions/checkout@v4
+        if: vars.AWS_DEPLOY_ROLE_ARN != ''
+        with:
+          ref: ${{ env.TAG }}
+      - uses: aws-actions/configure-aws-credentials@v4
+        if: vars.AWS_DEPLOY_ROLE_ARN != ''
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: eu-west-2
+      - uses: aws-actions/amazon-ecr-login@v2
+        if: vars.AWS_DEPLOY_ROLE_ARN != ''
+      - uses: docker/setup-buildx-action@v3
+        if: vars.AWS_DEPLOY_ROLE_ARN != ''
+      - name: Build and push images (api, migrate, web)
+        if: vars.AWS_DEPLOY_ROLE_ARN != ''
+        run: |
+          docker buildx build -f infra/docker/api.Dockerfile --target runtime -t "$ECR_API:api-$TAG" --push .
+          docker buildx build -f infra/docker/api.Dockerfile --target migrate -t "$ECR_API:migrate-$TAG" --push .
+          docker buildx build -f infra/docker/web.Dockerfile --build-arg API_URL=http://api:3000 -t "$ECR_WEB:web-$TAG" --push .
+      - name: Migrate, roll out, smoke-test
+        if: vars.AWS_DEPLOY_ROLE_ARN != ''
+        run: bash scripts/deploy/ecs-deploy.sh "${{ github.event_name == 'push' && 'production' || 'staging' }}" "$TAG"

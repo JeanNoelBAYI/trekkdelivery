@@ -373,6 +373,18 @@ describe('staff accounts by email', () => {
     const list = (await as('admin', http().get('/v1/admin/staff')).expect(200)).body.data;
     expect(list.find((s: { email: string }) => s.email === 'fola@a.test')).toMatchObject({ invitePending: false });
     await as('ops', http().get('/v1/admin/staff')).expect(403);
+
+    // Fola leaves: access removed → signed out everywhere, cannot sign in; restored → works again.
+    const fola = list.find((s: { email: string }) => s.email === 'fola@a.test');
+    const session = (await as(null, http().post('/v1/auth/login')).send({ identifier: 'fola@a.test', password: 'Green plantain market 2026' }).expect(200)).body;
+    expect((await as('admin', http().post(`/v1/admin/staff/${fola.id}/access`)).send({ active: false, reason: 'Left the company' }).expect(200)).body.status).toBe('suspended');
+    await as(null, http().post('/v1/auth/refresh')).send({ refreshToken: session.refreshToken }).expect(401);
+    const refused = await as(null, http().post('/v1/auth/login')).send({ identifier: 'fola@a.test', password: 'Green plantain market 2026' });
+    expect(refused.status).toBeGreaterThanOrEqual(400);
+    expect((await t.query(`SELECT 1 FROM audit_logs WHERE action = 'staff.access_removed' AND entity_id = '${fola.id}' AND reason = 'Left the company'`)).rows).toHaveLength(1);
+    expect((await as('admin', http().post(`/v1/admin/staff/${ADMIN}/access`)).send({ active: false, reason: 'Oops' }).expect(409)).body.code).toBe('NOT_ON_YOURSELF');
+    await as('admin', http().post(`/v1/admin/staff/${fola.id}/access`)).send({ active: true, reason: 'Came back' }).expect(200);
+    await as(null, http().post('/v1/auth/login')).send({ identifier: 'fola@a.test', password: 'Green plantain market 2026' }).expect(200);
   });
 
   it('an expired invite fails; a resent invite replaces the old link', async () => {

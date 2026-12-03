@@ -10,7 +10,7 @@ async function latestCodeFor(phone: string): Promise<string> {
   const e164 = `+234${phone.slice(1)}`;
   for (let i = 0; i < 50; i++) {
     if (existsSync(SMS_OUTBOX)) {
-      const lines = readFileSync(SMS_OUTBOX, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { to: string; text: string });
+      const lines = readFileSync(SMS_OUTBOX, 'utf8').trim().split('\n').flatMap((l) => { try { return [JSON.parse(l) as { to: string; text: string }]; } catch { return []; } });
       const msg = lines.reverse().find((m) => m.to === e164);
       if (msg) return /(\d{6})/.exec(msg.text)![1]!;
     }

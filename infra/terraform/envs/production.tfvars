@@ -1,0 +1,14 @@
+env                         = "production"
+az_count                    = 3
+single_nat_gateway          = false
+db_instance_class           = "db.r6g.xlarge" # Phase 9 projection: 8 vCPU (2xlarge) at 50k orders/day; start smaller for the pilot
+db_multi_az                 = true
+db_allocated_storage_gb     = 200
+db_backup_retention_days    = 14
+redis_node_type             = "cache.r7g.large"
+redis_replicas              = 1
+api_min_tasks               = 2
+api_max_tasks               = 8
+web_min_tasks               = 2
+paystack_live_allowed       = true
+create_github_oidc_provider = false # created by staging in the same account

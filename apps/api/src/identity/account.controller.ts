@@ -27,6 +27,7 @@ const InviteSchema = apiSchema('StaffInvite', 'response', z.object({
   staff: StaffMember, inviteUrl: z.string().describe('The link that was emailed; share it another way if the email did not arrive'), emailed: z.boolean(),
 }));
 const ResendSchema = apiSchema('StaffInviteResent', 'response', z.object({ inviteUrl: z.string(), emailed: z.boolean() }));
+const AccessBody = apiSchema('StaffAccessRequest', 'request', z.object({ active: z.boolean(), reason: z.string().trim().min(3).max(300) }));
 const ReasonBody = apiSchema('StaffReasonRequest', 'request', z.object({ reason: z.string().trim().min(3).max(300) }));
 
 /** Email links: password reset and invite acceptance. Public within the tenant (the link is the credential). */
@@ -89,6 +90,15 @@ export class StaffController {
   @Contract({ operationId: 'adminResendInvite', tag: 'Admin: staff', summary: 'New invite link (the previous one stops working)', response: { status: 200, schema: ResendSchema } })
   resend(@CurrentPrincipal() p: Principal, @Param('id', uuid()) id: string) {
     return this.accounts.resendInvite(p, id);
+  }
+
+  @Post(':id/access') @Can('staff.manage') @HttpCode(200)
+  @Contract({
+    operationId: 'adminSetStaffAccess', tag: 'Admin: staff', summary: 'Remove a staff member’s access (signs them out everywhere) or restore it',
+    body: AccessBody, response: { status: 200, schema: StaffSchema }, errors: ['NOT_ON_YOURSELF', 'ROLE_NOT_ALLOWED'],
+  })
+  access(@CurrentPrincipal() p: Principal, @Param('id', uuid()) id: string, @ValidBody() b: z.infer<typeof AccessBody>) {
+    return this.accounts.setAccess(p, id, b.active, b.reason);
   }
 
   @Post(':id/authenticator/reset') @Can('staff.manage') @HttpCode(200)

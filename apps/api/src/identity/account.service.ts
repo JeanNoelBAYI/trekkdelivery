@@ -221,6 +221,24 @@ export class AccountService {
     return { email: user.email, signInUrl: `/staff/sign-in?tenant=${RequestContextStore.requireTenant().slug}` };
   }
 
+  /**
+   * Someone leaves (or must be locked out now): the account is suspended, so sign-in and token refresh refuse it,
+   * and every session is revoked. Restoring access reactivates it; they keep their password and authenticator.
+   */
+  async setAccess(p: Principal, userId: string, active: boolean, reason: string) {
+    if (userId === p.userId) throw AccountProblems.self();
+    const target = await this.db.inTenant((tx) => tx.user.findFirst({
+      where: { id: userId, deletedAt: null, roleAssignments: { some: { role: { key: { in: [...STAFF_ROLES] } } } } },
+      select: { id: true, status: true, roleAssignments: { select: { role: { select: { key: true } } } } },
+    }));
+    if (!target) throw AccountProblems.notStaff();
+    if (target.roleAssignments.some((r) => r.role.key === 'tenant_super_admin') && !p.roles.includes('tenant_super_admin')) throw AccountProblems.roleNotAllowed();
+    await this.db.inTenant((tx) => tx.user.update({ where: { id: userId }, data: { status: active ? 'active' : 'suspended' } }));
+    if (!active) await this.sessions.revokeAll(userId, 'access_removed', this.clock.now());
+    await this.audit.write(auditRecord({ action: active ? 'staff.access_restored' : 'staff.access_removed', entityType: 'user', entityId: userId, before: { status: target.status }, after: { status: active ? 'active' : 'suspended' }, reason }));
+    return (await this.staff()).data.find((s) => s.id === userId)!;
+  }
+
   /** A colleague lost their phone: clear the authenticator; they enrol again at next sign-in. Signs them out everywhere. */
   async resetAuthenticator(p: Principal, userId: string, reason: string) {
     if (userId === p.userId) throw AccountProblems.self();

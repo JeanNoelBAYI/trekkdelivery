@@ -107,8 +107,24 @@ const schema = base.superRefine((e, ctx) => {
   }
 });
 
+/**
+ * On AWS the connection settings arrive in parts (host, user and password from the RDS-managed secret; the Redis
+ * auth token from the app secret) so no password sits in a plain environment variable. Assembled here.
+ */
+export function withConnectionUrls(source: Record<string, string | undefined>): Record<string, string | undefined> {
+  const s = { ...source };
+  if (!s.DATABASE_URL && s.DB_HOST && s.DB_USER && s.DB_PASSWORD) {
+    const ssl = s.DB_SSLMODE ? `?sslmode=${encodeURIComponent(s.DB_SSLMODE)}` : '';
+    s.DATABASE_URL = `postgresql://${encodeURIComponent(s.DB_USER)}:${encodeURIComponent(s.DB_PASSWORD)}@${s.DB_HOST}:${s.DB_PORT ?? '5432'}/${s.DB_NAME ?? 'trekk'}${ssl}`;
+  }
+  if (!s.REDIS_URL && s.REDIS_HOST) {
+    s.REDIS_URL = `rediss://${s.REDIS_AUTH_TOKEN ? `:${encodeURIComponent(s.REDIS_AUTH_TOKEN)}@` : ''}${s.REDIS_HOST}:${s.REDIS_PORT ?? '6379'}`;
+  }
+  return s;
+}
+
 export function parseEnv(source: Record<string, string | undefined>): Env {
-  const result = schema.safeParse(source);
+  const result = schema.safeParse(withConnectionUrls(source));
   if (!result.success) {
     const lines = result.error.issues.map((i) => `  - ${i.path.join('.') || '(root)'}: ${i.message}`);
     throw new Error(`Invalid environment configuration:\n${lines.join('\n')}`);

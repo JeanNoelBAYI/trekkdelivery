@@ -25,7 +25,7 @@ const e164 = (p: string) => `+234${p.slice(1)}`;
 async function codeFor(p: string): Promise<string> {
   for (let i = 0; i < 80; i++) {
     if (existsSync(SMS_OUTBOX)) {
-      const msg = readFileSync(SMS_OUTBOX, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { to: string; text: string }).reverse().find((m) => m.to === e164(p));
+      const msg = readFileSync(SMS_OUTBOX, 'utf8').trim().split('\n').flatMap((l) => { try { return [JSON.parse(l) as { to: string; text: string }]; } catch { return []; } }).reverse().find((m) => m.to === e164(p));
       if (msg) return /(\d{6})/.exec(msg.text)![1]!;
     }
     await new Promise((r) => setTimeout(r, 100));

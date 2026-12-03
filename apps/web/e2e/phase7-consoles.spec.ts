@@ -36,7 +36,7 @@ const phone = (prefix: string) => `${prefix}${String(Date.now() % 10_000_000).pa
 async function codeFor(p: string): Promise<string> {
   for (let i = 0; i < 80; i++) {
     if (existsSync(SMS_OUTBOX)) {
-      const m = readFileSync(SMS_OUTBOX, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { to: string; text: string }).reverse().find((x) => x.to === e164(p));
+      const m = readFileSync(SMS_OUTBOX, 'utf8').trim().split('\n').flatMap((l) => { try { return [JSON.parse(l) as { to: string; text: string }]; } catch { return []; } }).reverse().find((x) => x.to === e164(p));
       if (m) return /(\d{6})/.exec(m.text)![1]!;
     }
     await new Promise((r) => setTimeout(r, 100));
@@ -236,7 +236,9 @@ test('Phase 7: new tenant configured without code; ops reassigns a stuck order; 
   // Real Paystack test transfer to the documented test account (Zenith 1000000001). If the account still asks for a
   // transfer OTP, nothing is sent and the payout says why; otherwise it is processing or paid.
   const payout = finance.getByRole('row').filter({ hasText: helperName });
-  await expect(payout.getByText(/processing|success|Paystack asks for an OTP/)).toBeVisible();
+  // Real sandbox outcomes: sent (processing/success), or refused by Paystack with its reason shown (transfer OTP
+  // required, test balance empty). Each is handled: the payout records Paystack's answer.
+  await expect(payout.getByText(/processing|success|Paystack asks for an OTP|balance is not enough/).first()).toBeVisible();
   await finance.getByRole('button', { name: 'Reconcile' }).click();
   await expect(finance.getByText(/Records and ledger match\./)).toBeVisible();
   await expect(finance.getByText('balanced', { exact: true })).toBeVisible();
