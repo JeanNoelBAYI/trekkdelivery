@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import pg from 'pg';
 import { SMS_OUTBOX } from '../playwright.config';
+import { latestMailTo, linkIn } from './mailpit';
 
 /**
  * Phase 7 exit test (docs/06-roadmap.md): a new tenant is created and configured without code; ops reassigns a stuck
@@ -110,12 +111,26 @@ test('Phase 7: new tenant configured without code; ops reassigns a stuck order; 
   await platform.getByLabel('Admin name').fill('E2E Admin');
   await platform.getByLabel('Admin email').fill(`admin@${slug}.test`);
   await a11y(platform);
+  const createdAt = Date.now() - 2000;
   await platform.getByRole('button', { name: 'Create tenant' }).click();
-  const oneTime = (await platform.getByLabel('One-time password').textContent())!.trim();
+  await expect(platform.getByText(/An invitation was emailed to/)).toBeVisible();
+  const shown = (await platform.getByLabel('Invitation link').textContent())!.trim();
+  // The invitation really went out by SMTP (Mailpit locally) with the same link.
+  const mail = await latestMailTo(`admin@${slug}.test`, createdAt);
+  expect(mail.subject).toBe(`You're invited to E2E Express ${slug}`);
+  expect(linkIn(mail.text)).toBe(shown);
+  const invitee = await (await browser.newContext()).newPage();
+  await invitee.goto(linkIn(mail.text));
+  await invitee.getByRole('textbox', { name: 'New password' }).fill('Lagoon sunset ferry 2026');
+  await invitee.getByLabel('Type it again').fill('Lagoon sunset ferry 2026');
+  await invitee.getByRole('button', { name: 'Save password' }).click();
+  await expect(invitee.getByText('Password chosen')).toBeVisible();
+  await a11y(invitee);
+  await invitee.close();
   await expect(platform.getByRole('row').filter({ hasText: slug }).getByText('onboarding')).toBeVisible();
 
   // ── 2. Its admin configures it in the console, without code ──
-  const admin2 = await staffSignIn(browser, slug, `admin@${slug}.test`, oneTime);
+  const admin2 = await staffSignIn(browser, slug, `admin@${slug}.test`, 'Lagoon sunset ferry 2026');
   await admin2.getByRole('link', { name: 'Setup' }).click();
   await expect(admin2.getByRole('heading', { name: 'Setup', exact: true })).toBeVisible();
   await admin2.getByLabel('Brand name').fill('E2E Express');
@@ -133,14 +148,14 @@ test('Phase 7: new tenant configured without code; ops reassigns a stuck order; 
   await admin2.getByLabel('Test secret key').fill(env['PAYSTACK_TEST_SECRET_KEY']!);
   await admin2.getByLabel('Test public key').fill(env['PAYSTACK_TEST_PUBLIC_KEY']!);
   await admin2.getByRole('button', { name: 'Save keys' }).click();
-  await expect(admin2.getByText('Paystack keys saved')).toBeVisible();
+  await expect(admin2.getByText('Paystack accepted the keys')).toBeVisible(); // checked live with Paystack
   for (const step of ['City', 'Delivery zone', 'Pricing', 'Paystack']) await expect(admin2.getByText(`✓ ${step}`)).toBeVisible();
   await a11y(admin2);
   // Customers of the new tenant see its name and colour straight away.
   expect((await api<{ name: string }>('GET', '/tenant', undefined, undefined, slug)).name).toBe('E2E Express');
   expect((await api<{ serviceable: boolean }>('GET', '/geo/serviceability?lat=6.58&lng=3.35', undefined, undefined, slug)).serviceable).toBe(true);
   await platform.reload();
-  await platform.getByRole('button', { name: 'Go live E2E Express' }).click();
+  await platform.getByRole('row').filter({ hasText: slug }).getByRole('button', { name: /^Go live / }).click();
   await expect(platform.getByRole('row').filter({ hasText: slug }).getByText('active')).toBeVisible();
 
   // ── 3. Ops reassigns a stuck order (demo tenant) ──

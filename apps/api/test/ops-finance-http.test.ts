@@ -329,11 +329,15 @@ describe('platform console', () => {
       slug: 'jino-express', name: 'Jino Express', primaryColor: '#E4572E', admin: { email: 'admin@jinoexpress.test', name: 'Jino Admin' },
     }).expect(201);
     expect(created.body.tenant).toMatchObject({ slug: 'jino-express', status: 'onboarding', primaryColor: '#E4572E', admins: 1 });
-    expect(created.body.admin.temporaryPassword).toMatch(/^.{4}-.{4}-.{4}-.{4}$/);
+    expect(created.body.admin).toMatchObject({ email: 'admin@jinoexpress.test', emailed: true });
+    const token = /token=([A-Za-z0-9_-]+)/.exec(created.body.admin.inviteUrl)![1]!;
+    expect(created.body.admin.inviteUrl).toMatch(/\/staff\/accept\?tenant=jino-express&token=/);
     expect((await as('platform', http().post('/v1/platform/tenants'), 'platform').send({ slug: 'jino-express', name: 'Again', admin: { email: 'a@b.test', name: 'Ab' } }).expect(409)).body.code).toBe('SLUG_TAKEN');
 
-    // The new admin can sign in with the one-time password (staff powers come after setting up an authenticator).
-    const login = await http().post('/v1/auth/login').set('X-Tenant', 'jino-express').send({ identifier: 'admin@jinoexpress.test', password: created.body.admin.temporaryPassword }).expect(200);
+    // The new admin chooses a password from the invite link (once), then signs in (staff powers come after the authenticator).
+    await http().post('/v1/auth/invites/accept').set('X-Tenant', 'jino-express').send({ token, password: 'jollof and plantain 2026' }).expect(200);
+    expect((await http().post('/v1/auth/invites/accept').set('X-Tenant', 'jino-express').send({ token, password: 'jollof and plantain 2026' }).expect(400)).body.code).toBe('LINK_INVALID');
+    const login = await http().post('/v1/auth/login').set('X-Tenant', 'jino-express').send({ identifier: 'admin@jinoexpress.test', password: 'jollof and plantain 2026' }).expect(200);
     expect(login.body.user.roles).toEqual([]);
     expect(login.body.mfaEnrollmentRequired ?? login.body.user.mfaRequired ?? true).toBeTruthy();
 

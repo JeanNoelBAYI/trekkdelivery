@@ -13,12 +13,12 @@ import { ENV, type Env } from '../config/env';
 import { DB, type Db, type Tx } from '../db/db';
 import { Prisma } from '../generated/prisma/client';
 import { keyedHash } from '../identity/crypto';
+import { IDENTITY_CHECK, type IdentityCheck } from '../integrations/kyc';
 import { LedgerService } from '../ledger/ledger.service';
 import { toMoney } from '../openapi/common-schemas';
 import type { CourierApplicationBody, DispatchSettingsBody, LocationBody } from './couriers.contracts';
 import { DeliveryProblems, deliveryTransition, dispatchSettings, lockDelivery } from './delivery-flow';
 
-const SANDBOX_FAIL_NIN = '00000000000';
 /** Location points older than this do not move the live position (they still go to history). */
 const LIVE_MAX_AGE_MS = 5 * 60_000;
 
@@ -27,7 +27,6 @@ export const CourierProblems = {
   ninInUse: () => new ProblemError(409, 'NIN_IN_USE', 'This NIN is already registered with another courier account'),
   notApproved: () => new ProblemError(409, 'COURIER_NOT_APPROVED', 'Your account is not approved yet'),
   kycNotVerified: () => new ProblemError(409, 'KYC_NOT_VERIFIED', 'The identity check has not passed'),
-  kycUnavailable: () => new ProblemError(503, 'KYC_UNAVAILABLE', 'The identity check service is not available yet'),
   locationRequired: () => new ProblemError(400, 'VALIDATION_FAILED', 'Request validation failed', undefined, [{ path: 'location', message: 'Share your location to go online' }]),
   reasonRequired: () => new ProblemError(400, 'VALIDATION_FAILED', 'Request validation failed', undefined, [{ path: 'reason', message: 'A reason is required' }]),
   cashTooHigh: () => new ProblemError(422, 'REMITTANCE_EXCEEDS_CASH', 'That is more than the cash this courier holds'),
@@ -45,6 +44,7 @@ export class CouriersService {
     @Inject(AUDIT_WRITER) private readonly audit: AuditWriter,
     @Inject(ENV) private readonly env: Env,
     private readonly ledger: LedgerService,
+    @Inject(IDENTITY_CHECK) private readonly identity: IdentityCheck,
   ) {
     this.box = new CryptoBox(env.DATA_ENCRYPTION_KEY);
   }
@@ -93,7 +93,13 @@ export class CouriersService {
   async apply(p: Principal, b: z.infer<typeof CourierApplicationBody>) {
     const tenantId = p.tenantId;
     const id = randomUUID();
-    const kyc = this.kyc(b.nin);
+    const ninHash = keyedHash(this.env.HASH_PEPPER, 'nin', tenantId, b.nin);
+    // Cheap refusals first: an identity check costs money.
+    await this.db.inTenant(async (tx) => {
+      if (await tx.courier.findFirst({ where: { userId: p.userId }, select: { id: true } })) throw CourierProblems.alreadyApplied();
+      if (await tx.courier.findFirst({ where: { ninHash }, select: { id: true } })) throw CourierProblems.ninInUse();
+    });
+    const kyc = await this.identity.verifyNin(tenantId, b.nin, b.fullName);
     const now = this.clock.now();
     await this.db.inTenant(async (tx) => {
       if (await tx.courier.findFirst({ where: { userId: p.userId }, select: { id: true } })) throw CourierProblems.alreadyApplied();
@@ -103,8 +109,8 @@ export class CouriersService {
         await tx.courier.create({
           data: {
             id, tenantId, userId: p.userId, cityId: b.cityId, fullName: b.fullName, vehicleType: b.vehicleType, plateNumber: b.plateNumber ?? null,
-            ninLast4: b.nin.slice(-4), ninHash: keyedHash(this.env.HASH_PEPPER, 'nin', tenantId, b.nin),
-            kycStatus: kyc.status, kycProvider: this.env.KYC_PROVIDER, kycReference: kyc.reference, kycCheckedAt: now,
+            ninLast4: b.nin.slice(-4), ninHash,
+            kycStatus: kyc.status, kycProvider: kyc.provider, kycReference: kyc.reference, kycCheckedAt: now,
             bankCode: b.bankCode, bankAccountSealed: new Uint8Array(this.box.seal(b.accountNumber, `courier-bank:${id}`)),
             bankAccountLast4: b.accountNumber.slice(-4), bankAccountName: b.accountName, createdAt: now, updatedAt: now,
           },
@@ -114,14 +120,8 @@ export class CouriersService {
         throw e;
       }
     });
-    await this.audit.write(auditRecord({ action: 'courier.applied', entityType: 'courier', entityId: id, after: { vehicleType: b.vehicleType, kycStatus: kyc.status } }));
+    await this.audit.write(auditRecord({ action: 'courier.applied', entityType: 'courier', entityId: id, after: { vehicleType: b.vehicleType, kycStatus: kyc.status, kycReason: kyc.reason } }));
     return this.db.inTenant(async (tx) => (await this.views(tx, [id]))[0]!);
-  }
-
-  /** Identity check (docs/07). The sandbox stands in for Dojah until Phase 8; production refuses it at boot. */
-  private kyc(nin: string): { status: 'verified' | 'failed'; reference: string } {
-    if (this.env.KYC_PROVIDER !== 'sandbox') throw CourierProblems.kycUnavailable();
-    return { status: nin === SANDBOX_FAIL_NIN ? 'failed' : 'verified', reference: `sandbox-${randomUUID().slice(0, 8)}` };
   }
 
   async profile(p: Principal) {

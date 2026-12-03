@@ -245,6 +245,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/integrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which provider accounts this tenant uses, and when they were last checked */
+        get: operations["adminIntegrationStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/integrations/dojah": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Use this tenant's own Dojah app for identity checks (write-only)
+         * @description Checked with Dojah (balance call) before saving. Stored encrypted, never returned or audited.
+         */
+        put: operations["adminPutDojahKeys"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/integrations/paystack": {
         parameters: {
             query?: never;
@@ -255,11 +292,65 @@ export interface paths {
         get?: never;
         /**
          * Set the Paystack keys (write-only)
-         * @description Stored encrypted; the secret key is never returned. Test keys only until go-live.
+         * @description Checked with Paystack first; stored encrypted; the secret key is never returned. Live keys only on a live organisation and a server that allows them.
          */
         put: operations["adminPutPaystackKeys"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/integrations/sms/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send one test text message (5 per hour) */
+        post: operations["adminTestSms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/integrations/termii": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Use this tenant's own Termii account (write-only)
+         * @description The key is checked with Termii (balance call) before it is saved. Stored encrypted, never returned or audited.
+         */
+        put: operations["adminPutTermiiKeys"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/integrations/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Stop using this tenant's own account (termii or dojah); the platform account is used again */
+        delete: operations["adminRemoveIntegration"];
         options?: never;
         head?: never;
         patch?: never;
@@ -553,6 +644,61 @@ export interface paths {
         patch: operations["adminUpdatePromotion"];
         trace?: never;
     };
+    "/admin/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Staff, their roles, pending invites and authenticators */
+        get: operations["adminListStaff"];
+        put?: never;
+        /**
+         * Invite a staff member by email (link valid 3 days)
+         * @description Only a super admin can invite another super admin.
+         */
+        post: operations["adminInviteStaff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/staff/{id}/authenticator/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Clear a colleague's authenticator (lost phone); they enrol again at next sign-in */
+        post: operations["adminResetAuthenticator"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/staff/{id}/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** New invite link (the previous one stops working) */
+        post: operations["adminResendInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/zones": {
         parameters: {
             query?: never;
@@ -586,6 +732,23 @@ export interface paths {
         head?: never;
         /** Rename, reshape, switch a zone on or off */
         patch: operations["adminUpdateZone"];
+        trace?: never;
+    };
+    "/auth/invites/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Choose a password from a staff invite link */
+        post: operations["acceptInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/auth/login": {
@@ -656,6 +819,43 @@ export interface paths {
         put?: never;
         /** Sign in (or sign up as a customer) with the SMS code */
         post: operations["verifyOtp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/password/forgot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Email a password reset link
+         * @description Same answer whether or not the email has an account. 3 per hour per email, 10 per hour per IP.
+         */
+        post: operations["forgotPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/password/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Choose a new password from an emailed link (signs out every device) */
+        post: operations["resetPassword"];
         delete?: never;
         options?: never;
         head?: never;
@@ -747,6 +947,40 @@ export interface paths {
         put?: never;
         /** Start authenticator-app setup */
         post: operations["startTotpEnrollment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/banks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nigerian banks (name and code) */
+        get: operations["listBanks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/banks/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Name on a bank account (10 lookups per 10 minutes) */
+        post: operations["resolveBankAccount"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1087,6 +1321,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/geo/places/autocomplete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Address suggestions as the customer types (Nigeria, near them) */
+        get: operations["placeAutocomplete"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/geo/places/{placeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pin and address of a chosen suggestion, and whether we deliver there */
+        get: operations["placeDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/geo/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Street address for a map pin or GPS fix, and whether we deliver there */
+        get: operations["reverseGeocode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/geo/serviceability": {
         parameters: {
             query?: never;
@@ -1218,6 +1503,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The last 50 messages sent to me */
+        get: operations["listMyNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/password": {
         parameters: {
             query?: never;
@@ -1251,6 +1553,27 @@ export interface paths {
         put: operations["setPrivacy"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/push-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Receive push notifications on this device
+         * @description A token moves to whoever signed in last on the device.
+         */
+        put: operations["registerPushToken"];
+        post?: never;
+        /** Stop push notifications on this device (sign-out) */
+        delete: operations["removePushToken"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1807,6 +2130,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/platform/health/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Outside providers seen by this API process: calls, failures, circuit state */
+        get: operations["platformProviderHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/platform/tenants": {
         parameters: {
             query?: never;
@@ -1996,6 +2336,12 @@ export interface components {
                 lat: number;
                 lng: number;
             };
+        };
+        BankList: {
+            data: {
+                name: string;
+                code: string;
+            }[];
         };
         BranchCatalog: {
             merchant: {
@@ -2490,8 +2836,9 @@ export interface components {
             tenant: components["schemas"]["PlatformTenant"];
             admin: {
                 email: string;
-                /** @description Shown once. The admin changes it and sets up an authenticator */
-                temporaryPassword: string;
+                /** @description Emailed to the admin; shown once here in case the email does not arrive */
+                inviteUrl: string;
+                emailed: boolean;
                 signInUrl: string;
             };
         };
@@ -2592,6 +2939,20 @@ export interface components {
             commissionBps: number;
             commissionVatBps: number;
         };
+        DojahKeys: {
+            appId: string;
+            secretKey: string;
+            /** @default false */
+            sandbox?: boolean;
+        };
+        ForgotPasswordRequest: {
+            /** Format: email */
+            email: string;
+        };
+        ForgotPasswordResult: {
+            /** @constant */
+            sent: true;
+        };
         Health: {
             /** @constant */
             status: "ok";
@@ -2599,11 +2960,51 @@ export interface components {
             role: "api" | "realtime" | "worker";
             version: string;
         };
+        IntegrationStatus: {
+            sms: {
+                provider: string;
+                /**
+                 * @description Whose account is used: this tenant's own, the platform's, none, or the development stand-in
+                 * @enum {string}
+                 */
+                account: "tenant" | "platform" | "none" | "development";
+                senderId: string | null;
+                updatedAt: string | null;
+                lastVerifiedAt: string | null;
+            };
+            identity: {
+                provider: string;
+                /**
+                 * @description Whose account is used: this tenant's own, the platform's, none, or the development stand-in
+                 * @enum {string}
+                 */
+                account: "tenant" | "platform" | "none" | "development";
+                updatedAt: string | null;
+                lastVerifiedAt: string | null;
+            };
+            paystack: {
+                configured: boolean;
+                mode: ("test" | "live") | null;
+                updatedAt: string | null;
+                lastVerifiedAt: string | null;
+            };
+            maps: {
+                provider: string;
+                places: boolean;
+            };
+        };
         Inventory: {
             branchId: string;
             variantId: string;
             available: boolean;
             qty: number | null;
+        };
+        InviteStaffRequest: {
+            /** Format: email */
+            email: string;
+            name: string;
+            /** @enum {string} */
+            role: "ops_agent" | "support_agent" | "finance_agent" | "marketing_agent" | "tenant_super_admin";
         };
         ItemUnavailableInput: {
             /**
@@ -2628,6 +3029,14 @@ export interface components {
         JobStepResult: components["schemas"]["CourierJob"] | {
             /** @constant */
             released: true;
+        };
+        LinkPasswordRequest: {
+            token: string;
+            password: string;
+        };
+        LinkPasswordResult: {
+            email: string | null;
+            signInUrl: string;
         };
         LocationAck: {
             accepted: number;
@@ -2962,6 +3371,18 @@ export interface components {
         MyMerchantList: {
             data: components["schemas"]["MyMerchant"][];
         };
+        NotificationList: {
+            data: {
+                id: string;
+                kind: string;
+                title: string;
+                body: string;
+                /** @enum {string} */
+                status: "sent" | "failed" | "skipped";
+                /** @description ISO-8601 UTC */
+                createdAt: string;
+            }[];
+        };
         OfferResponseInput: {
             accept: boolean;
         };
@@ -3280,6 +3701,26 @@ export interface components {
             secretKey: string;
             publicKey: string;
         };
+        Place: {
+            placeId: string | null;
+            formatted: string | null;
+            location: {
+                lat: number;
+                lng: number;
+            };
+            delivery: components["schemas"]["Serviceability"];
+        };
+        PlaceAutocompleteQuery: {
+            q: string;
+            /** @description One token per address search (autocomplete then details), generated by the app */
+            sessionToken: string;
+            lat?: number;
+            lng?: number;
+        };
+        PlaceDetailQuery: {
+            /** @description One token per address search (autocomplete then details), generated by the app */
+            sessionToken: string;
+        };
         PlaceOrderInput: {
             /**
              * Format: uuid
@@ -3293,6 +3734,14 @@ export interface components {
             paymentMethod: "card" | "cod";
             /** @description For the store and the rider, e.g. "call at the gate" */
             instructions?: string;
+        };
+        PlaceSuggestions: {
+            provider: string;
+            data: {
+                placeId: string;
+                primary: string;
+                secondary: string | null;
+            }[];
         };
         PlatformTenant: {
             id: string;
@@ -3516,6 +3965,22 @@ export interface components {
             budget?: number | null;
             perUserLimit?: number | null;
         };
+        ProviderHealth: {
+            /** @description ISO-8601 UTC */
+            at: string;
+            providers: {
+                name: string;
+                /** @enum {string} */
+                circuit: "closed" | "open" | "half-open";
+                calls: number;
+                failures: number;
+                retries: number;
+                shortCircuited: number;
+                averageMs: number | null;
+                lastError: string | null;
+                lastErrorAt: string | null;
+            }[];
+        };
         PublicUser: {
             id: string;
             phone: string | null;
@@ -3526,6 +3991,18 @@ export interface components {
             hasPassword: boolean;
             /** @description Roles active in this session (staff roles need an MFA session) */
             roles: string[];
+        };
+        PushTokenInput: {
+            pushToken: string;
+            /** @enum {string} */
+            platform: "ios" | "android" | "web";
+            appVersion?: string;
+        };
+        PushTokenRemove: {
+            pushToken: string;
+        };
+        PushTokenResult: {
+            registered: boolean;
         };
         Quote: {
             /** @description Send this to place the order before it expires */
@@ -3622,6 +4099,17 @@ export interface components {
         RefreshBody: {
             refreshToken: string;
         };
+        ResolveAccountRequest: {
+            bankCode: string;
+            accountNumber: string;
+        };
+        ResolvedAccount: {
+            accountName: string;
+        };
+        ReverseGeocodeQuery: {
+            lat: number;
+            lng: number;
+        };
         Review: {
             rating: number;
             comment: string | null;
@@ -3683,6 +4171,34 @@ export interface components {
             status: "pending" | "approved" | "suspended";
             reason: string;
         };
+        StaffInvite: {
+            staff: components["schemas"]["StaffMember"];
+            /** @description The link that was emailed; share it another way if the email did not arrive */
+            inviteUrl: string;
+            emailed: boolean;
+        };
+        StaffInviteResent: {
+            inviteUrl: string;
+            emailed: boolean;
+        };
+        StaffList: {
+            data: components["schemas"]["StaffMember"][];
+        };
+        StaffMember: {
+            id: string;
+            email: string | null;
+            name: string | null;
+            status: string;
+            roles: string[];
+            /** @description Invited, password not chosen yet */
+            invitePending: boolean;
+            authenticator: boolean;
+            /** @description ISO-8601 UTC */
+            createdAt: string;
+        };
+        StaffReasonRequest: {
+            reason: string;
+        };
         SurgeWindow: {
             /** @description Local weekdays the window starts on, 0 = Sunday */
             weekdays: number[];
@@ -3705,6 +4221,18 @@ export interface components {
             /** @enum {string} */
             status: "onboarding" | "active" | "suspended";
             reason: string;
+        };
+        TermiiKeys: {
+            apiKey: string;
+            senderId: string;
+            baseUrl?: string;
+        };
+        TestSmsRequest: {
+            phone: string;
+        };
+        TestSmsResult: {
+            sent: boolean;
+            to: string;
         };
         Ticket: {
             id: string;
@@ -4686,6 +5214,92 @@ export interface operations {
             };
         };
     };
+    adminIntegrationStatus: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationStatus"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminPutDojahKeys: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DojahKeys"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationStatus"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     adminPutPaystackKeys: {
         parameters: {
             query?: never;
@@ -4709,6 +5323,139 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaymentSettings"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminTestSms: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestSmsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestSmsResult"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminPutTermiiKeys: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TermiiKeys"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationStatus"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminRemoveIntegration: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationStatus"];
                 };
             };
             /** @description Client error. See `code` and x-error-codes. */
@@ -5614,6 +6361,182 @@ export interface operations {
             };
         };
     };
+    adminListStaff: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffList"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminInviteStaff: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteStaffRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffInvite"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminResetAuthenticator: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminResendInvite: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffInviteResent"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     adminListZones: {
         parameters: {
             query?: {
@@ -5727,6 +6650,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Zone"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    acceptInvite: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkPasswordResult"];
                 };
             };
             /** @description Client error. See `code` and x-error-codes. */
@@ -5901,6 +6869,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    forgotPassword: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgotPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgotPasswordResult"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    resetPassword: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkPasswordResult"];
                 };
             };
             /** @description Client error. See `code` and x-error-codes. */
@@ -6114,6 +7172,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TotpEnrollment"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listBanks: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankList"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    resolveBankAccount: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolvedAccount"];
                 };
             };
             /** @description Client error. See `code` and x-error-codes. */
@@ -7102,6 +8246,141 @@ export interface operations {
             };
         };
     };
+    placeAutocomplete: {
+        parameters: {
+            query: {
+                q: string;
+                sessionToken: string;
+                lat?: number;
+                lng?: number;
+            };
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceSuggestions"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    placeDetail: {
+        parameters: {
+            query: {
+                sessionToken: string;
+            };
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path: {
+                placeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Place"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    reverseGeocode: {
+        parameters: {
+            query: {
+                lat: number;
+                lng: number;
+            };
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Place"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     checkServiceability: {
         parameters: {
             query: {
@@ -7528,6 +8807,47 @@ export interface operations {
             };
         };
     };
+    listMyNotifications: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationList"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     changePassword: {
         parameters: {
             query?: never;
@@ -7635,6 +8955,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PrivacySettings"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    registerPushToken: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushTokenInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushTokenResult"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    removePushToken: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushTokenRemove"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushTokenResult"];
                 };
             };
             /** @description Client error. See `code` and x-error-codes. */
@@ -9172,6 +10582,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Review"];
+                };
+            };
+            /** @description Client error. See `code` and x-error-codes. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    platformProviderHealth: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain. */
+                "X-Tenant"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderHealth"];
                 };
             };
             /** @description Client error. See `code` and x-error-codes. */

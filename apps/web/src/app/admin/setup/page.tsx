@@ -55,11 +55,66 @@ export default function SetupPage() {
       <Pricing rules={rules} run={run} />
       <Payments payments={payments} run={run} />
       {dispatch ? <Dispatch d={dispatch} run={run} /> : null}
+      <Integrations run={run} />
     </div>
   );
 }
 
 type Run = (fn: () => Promise<unknown>, ok: string) => Promise<void>;
+
+const ACCOUNT: Record<string, string> = {
+  tenant: 'your own account', platform: 'the platform account', none: 'not set up', development: 'development stand-in (nothing is really sent)',
+};
+
+/** Text messages (Termii) and rider identity checks (Dojah): the platform's account unless the company brings its own. */
+function Integrations({ run }: { run: Run }) {
+  const { client } = useSession();
+  const [s, setS] = useState<Schemas['IntegrationStatus'] | null>(null);
+  const [termii, setTermii] = useState({ apiKey: '', senderId: '', baseUrl: '' });
+  const [dojah, setDojah] = useState({ appId: '', secretKey: '', sandbox: true });
+  const [phone, setPhone] = useState('');
+  const load = useCallback(() => client.call(client.api.GET('/admin/integrations')).then(setS).catch(() => undefined), [client]);
+  useEffect(() => { void load(); }, [load]);
+  const go = (fn: () => Promise<unknown>, ok: string) => run(async () => { await fn(); await load(); }, ok);
+  return (
+    <Card title="Text messages and identity checks">
+      {s ? (
+        <ul className="mb-3 flex flex-col gap-1 text-sm text-text">
+          <li>Text messages: <strong>{ACCOUNT[s.sms.account]}</strong>{s.sms.senderId ? ` · sender "${s.sms.senderId}"` : ''}</li>
+          <li>Rider identity checks: <strong>{ACCOUNT[s.identity.account]}</strong></li>
+          <li>Address search: <strong>{s.maps.places ? 'Google' : 'development list'}</strong></li>
+        </ul>
+      ) : null}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <TextField label="Termii API key" type="password" autoComplete="off" value={termii.apiKey} onChange={(e) => setTermii({ ...termii, apiKey: e.target.value })} />
+        <TextField label="Sender ID" value={termii.senderId} onChange={(e) => setTermii({ ...termii, senderId: e.target.value })} hint="As registered with Termii (3 to 11 characters)" />
+        <TextField label="Termii base URL (optional)" value={termii.baseUrl} onChange={(e) => setTermii({ ...termii, baseUrl: e.target.value })} hint="From your Termii dashboard" />
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button disabled={termii.apiKey.length < 10 || termii.senderId.length < 3} onClick={() => go(async () => {
+          await client.call(client.api.PUT('/admin/integrations/termii', { body: { apiKey: termii.apiKey.trim(), senderId: termii.senderId.trim(), ...(termii.baseUrl.trim() ? { baseUrl: termii.baseUrl.trim() } : {}) } }));
+          setTermii({ apiKey: '', senderId: '', baseUrl: '' });
+        }, 'Termii account checked and saved (stored encrypted).')}>Save Termii account</Button>
+        {s?.sms.account === 'tenant' ? <Button variant="ghost" onClick={() => go(() => client.call(client.api.DELETE('/admin/integrations/{provider}', { params: { path: { provider: 'termii' } } })), 'Back to the platform SMS account.')}>Use the platform account</Button> : null}
+      </div>
+      <div className="mt-3 flex flex-wrap items-end gap-2">
+        <TextField label="Send a test text to" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+        <Button variant="secondary" disabled={phone.replace(/D/g, '').length < 10} onClick={() => run(() => client.call(client.api.POST('/admin/integrations/sms/test', { body: { phone } })), 'Test message sent.')}>Send test</Button>
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <TextField label="Dojah app ID" value={dojah.appId} onChange={(e) => setDojah({ ...dojah, appId: e.target.value })} />
+        <TextField label="Dojah secret key" type="password" autoComplete="off" value={dojah.secretKey} onChange={(e) => setDojah({ ...dojah, secretKey: e.target.value })} />
+        <label className="flex items-center gap-2 text-base text-text">
+          <input type="checkbox" className="h-5 w-5" checked={dojah.sandbox} onChange={(e) => setDojah({ ...dojah, sandbox: e.target.checked })} /> Sandbox keys
+        </label>
+      </div>
+      <Button className="mt-3" disabled={dojah.appId.length < 6 || dojah.secretKey.length < 10} onClick={() => go(async () => {
+        await client.call(client.api.PUT('/admin/integrations/dojah', { body: { appId: dojah.appId.trim(), secretKey: dojah.secretKey.trim(), sandbox: dojah.sandbox } }));
+        setDojah({ appId: '', secretKey: '', sandbox: true });
+      }, 'Dojah account checked and saved (stored encrypted).')}>Save Dojah account</Button>
+    </Card>
+  );
+}
 
 function Branding({ run }: { run: Run }) {
   const { client } = useSession();
@@ -151,7 +206,7 @@ function Payments({ payments, run }: { payments: Schemas['PaymentSettings'] | nu
       <div className="flex flex-wrap items-end gap-3">
         <TextField label="Test secret key" type="password" autoComplete="off" value={sk} onChange={(e) => setSk(e.target.value.trim())} placeholder="sk_test_…" />
         <TextField label="Test public key" autoComplete="off" value={pk} onChange={(e) => setPk(e.target.value.trim())} placeholder="pk_test_…" />
-        <Button disabled={!sk.startsWith('sk_test_') || !pk.startsWith('pk_test_')} onClick={() => run(async () => { await client.call(client.api.PUT('/admin/integrations/paystack', { body: { secretKey: sk, publicKey: pk } })); setSk(''); }, 'Paystack keys saved (stored encrypted).')}>Save keys</Button>
+        <Button disabled={!/^sk_(test|live)_/.test(sk) || !/^pk_(test|live)_/.test(pk)} onClick={() => run(async () => { await client.call(client.api.PUT('/admin/integrations/paystack', { body: { secretKey: sk, publicKey: pk } })); setSk(''); }, 'Paystack accepted the keys; saved (stored encrypted).')}>Save keys</Button>
       </div>
       <div className="mt-3 flex flex-wrap items-end gap-3">
         <label className="flex min-h-11 items-center gap-2 text-base text-text"><input type="checkbox" className="h-5 w-5" checked={cod} onChange={(e) => setCod(e.target.checked)} /> Cash on delivery</label>

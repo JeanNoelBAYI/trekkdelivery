@@ -43,9 +43,10 @@ export default function PlatformPage() {
       {notice ? <Alert tone={notice.tone}>{notice.text}</Alert> : null}
       {created ? (
         <Alert tone="success" title={`${created.tenant.name} created`}>
-          <p>Send these to the admin. The password is shown only once.</p>
-          <p>Organisation: <strong>{created.tenant.slug}</strong> · Email: <strong>{created.admin.email}</strong> · One-time password: <strong aria-label="One-time password">{created.admin.temporaryPassword}</strong></p>
-          <p>Sign-in: {typeof window === 'undefined' ? '' : window.location.origin}{created.admin.signInUrl}</p>
+          <p>{created.admin.emailed
+            ? <>An invitation was emailed to <strong>{created.admin.email}</strong>. The link works once, for 3 days.</>
+            : <>The invitation email could not be sent to <strong>{created.admin.email}</strong>. Share this link with them another way (shown once, works for 3 days).</>}</p>
+          <p>Organisation: <strong>{created.tenant.slug}</strong> · Invitation link: <code className="break-all" aria-label="Invitation link">{created.admin.inviteUrl}</code></p>
         </Alert>
       ) : null}
       <Card title="New tenant">
@@ -60,6 +61,7 @@ export default function PlatformPage() {
         </div>
         <Button className="mt-3" loading={busy} disabled={f.name.trim().length < 2 || f.slug.length < 4 || !f.email.includes('@') || f.admin.trim().length < 2} onClick={create}>Create tenant</Button>
       </Card>
+      <ProviderHealth />
       <Card title={`All tenants (${tenants.length})`}>
         <table className="w-full text-left text-sm text-text">
           <caption className="sr-only">Tenants</caption>
@@ -80,5 +82,39 @@ export default function PlatformPage() {
         </table>
       </Card>
     </div>
+  );
+}
+
+/** Outside providers as this API server sees them (since it started). */
+function ProviderHealth() {
+  const { client } = useSession();
+  const [h, setH] = useState<Schemas['ProviderHealth'] | null>(null);
+  useEffect(() => {
+    const load = () => client.call(client.api.GET('/platform/health/providers')).then(setH).catch(() => undefined);
+    void load();
+    const t = setInterval(load, 30_000);
+    return () => clearInterval(t);
+  }, [client]);
+  if (!h) return null;
+  return (
+    <Card title="Providers">
+      {h.providers.length === 0 ? <p className="text-sm text-text-muted">No calls to outside providers since the server started.</p> : (
+        <table className="w-full text-left text-sm text-text">
+          <caption className="sr-only">Provider health</caption>
+          <thead><tr className="border-b border-border">{['Provider', 'State', 'Calls', 'Failures', 'Average', 'Last error'].map((x) => <th key={x} scope="col" className="py-2 pr-3">{x}</th>)}</tr></thead>
+          <tbody>
+            {h.providers.map((p) => (
+              <tr key={p.name} className="border-b border-border">
+                <td className="py-2 pr-3 font-semibold">{p.name}</td>
+                <td className="pr-3"><Badge tone={p.circuit === 'closed' ? 'success' : p.circuit === 'open' ? 'danger' : 'warning'}>{p.circuit === 'closed' ? 'working' : p.circuit === 'open' ? 'paused after failures' : 'testing again'}</Badge></td>
+                <td className="pr-3">{p.calls}</td><td className="pr-3">{p.failures}</td>
+                <td className="pr-3">{p.averageMs === null ? '—' : `${p.averageMs} ms`}</td>
+                <td className="pr-3">{p.lastError ?? '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Card>
   );
 }

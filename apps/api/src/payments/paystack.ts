@@ -4,6 +4,7 @@
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { ProblemError } from '../common/problem';
+import { ProviderHttp, type FetchLike } from '../common/provider-http';
 
 export interface InitializeInput {
   secretKey: string;
@@ -34,6 +35,11 @@ export interface PaystackGateway {
   initialize(i: InitializeInput): Promise<Initialized>;
   verify(secretKey: string, reference: string): Promise<Verified>;
   refund(secretKey: string, reference: string, amountKobo: number): Promise<RefundStarted>;
+  /** Does Paystack accept this secret key? 'unreachable' when Paystack cannot be asked. Optional for test fakes. */
+  checkKey?(secretKey: string): Promise<'valid' | 'invalid' | 'unreachable'>;
+  /** Account name for a NUBAN, or null when the bank cannot resolve it. Optional for test fakes. */
+  resolveAccount?(secretKey: string, accountNumber: string, bankCode: string): Promise<{ accountName: string } | null>;
+  banks?(secretKey: string): Promise<Array<{ name: string; code: string }>>;
 }
 
 export const PAYSTACK = Symbol('PAYSTACK');
@@ -57,31 +63,25 @@ export function validPaystackSignature(secretKey: string, rawBody: Buffer, signa
   return timingSafeEqual(expected, Buffer.from(signature, 'hex'));
 }
 
-type FetchFn = (url: string, init: { method: string; headers: Record<string, string>; body?: string; signal: AbortSignal }) =>
-  Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
 interface Envelope<T> { status: boolean; message?: string; data?: T }
 
 export class HttpPaystack implements PaystackGateway, TransferGateway {
-  constructor(
-    private readonly fetchFn: FetchFn = fetch as unknown as FetchFn,
-    private readonly base = 'https://api.paystack.co',
-    private readonly timeoutMs = 10_000,
-  ) {}
+  private readonly http: ProviderHttp;
+
+  constructor(fetchFn?: FetchLike, private readonly base = 'https://api.paystack.co', timeoutMs = 10_000) {
+    this.http = new ProviderHttp('paystack', { ...(fetchFn ? { fetchFn } : {}), timeoutMs });
+  }
 
   private async call<T>(secretKey: string, method: string, path: string, body?: unknown): Promise<T> {
-    let res: Awaited<ReturnType<FetchFn>>;
+    let res;
     try {
-      res = await this.fetchFn(this.base + path, {
-        method,
-        headers: { Authorization: `Bearer ${secretKey}`, 'Content-Type': 'application/json' },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        signal: AbortSignal.timeout(this.timeoutMs),
-      });
+      // Reads are repeated on failure; writes are not (a lost answer to a transfer must not send it twice).
+      res = await this.http.request(this.base + path, { method, headers: { Authorization: `Bearer ${secretKey}` }, body, safeToRetry: method === 'GET' });
     } catch (e) {
       throw paymentProviderDown(e instanceof Error ? e.message : undefined);
     }
-    const json = (await res.json().catch(() => ({}))) as Envelope<T>;
+    const json = (res.body ?? {}) as Envelope<T>;
     if (!res.ok || !json.status || json.data === undefined) {
       // 4xx from Paystack (bad key, unknown reference) is still "could not take payment" for the customer.
       throw paymentProviderDown(`Paystack ${res.status}: ${json.message ?? 'no message'}`);
@@ -123,6 +123,43 @@ export class HttpPaystack implements PaystackGateway, TransferGateway {
   async verifyTransfer(secretKey: string, reference: string) {
     const d = await this.call<{ status: string; amount: number; reason?: string | null }>(secretKey, 'GET', `/transfer/verify/${encodeURIComponent(reference)}`);
     return { status: d.status, amountKobo: d.amount, reason: d.reason ?? null };
+  }
+
+  async checkKey(secretKey: string): Promise<'valid' | 'invalid' | 'unreachable'> {
+    try {
+      const res = await this.http.request(`${this.base}/balance`, { headers: { Authorization: `Bearer ${secretKey}` }, safeToRetry: true });
+      if (res.ok) return 'valid';
+      return res.status === 401 || res.status === 403 ? 'invalid' : 'unreachable';
+    } catch {
+      return 'unreachable';
+    }
+  }
+
+  async resolveAccount(secretKey: string, accountNumber: string, bankCode: string): Promise<{ accountName: string } | null> {
+    let res;
+    try {
+      res = await this.http.request(`${this.base}/bank/resolve?account_number=${encodeURIComponent(accountNumber)}&bank_code=${encodeURIComponent(bankCode)}`, {
+        headers: { Authorization: `Bearer ${secretKey}` }, safeToRetry: true,
+      });
+    } catch (e) {
+      throw paymentProviderDown(e instanceof Error ? e.message : undefined);
+    }
+    const b = (res.body ?? {}) as Envelope<{ account_name?: string }>;
+    if (res.ok && b.status && b.data?.account_name) return { accountName: b.data.account_name };
+    if (res.status === 400 || res.status === 404 || res.status === 422) return null;
+    throw paymentProviderDown(`Paystack ${res.status}: ${b.message ?? 'no message'}`);
+  }
+
+  private bankCache: { at: number; list: Array<{ name: string; code: string }> } | null = null;
+
+  async banks(secretKey: string): Promise<Array<{ name: string; code: string }>> {
+    if (this.bankCache && Date.now() - this.bankCache.at < 24 * 3600_000) return this.bankCache.list;
+    const d = await this.call<Array<{ name: string; code: string; active?: boolean; type?: string }>>(secretKey, 'GET', '/bank?country=nigeria&perPage=200');
+    // Paystack lists some banks twice under one code (different channels): keep one per code.
+    const byCode = new Map(d.filter((x) => x.active !== false && x.type !== 'ghipss').map((x) => [x.code, { name: x.name, code: x.code }]));
+    const list = [...byCode.values()].sort((a, b) => a.name.localeCompare(b.name));
+    this.bankCache = { at: Date.now(), list };
+    return list;
   }
 
   async refund(secretKey: string, reference: string, amountKobo: number): Promise<RefundStarted> {

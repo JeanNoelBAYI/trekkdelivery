@@ -2,6 +2,7 @@
 
 import type { Schemas } from '@trekk/api-client';
 import { Alert, Button, Card, TextField } from '@trekk/ui-web';
+import Link from 'next/link';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { CONSOLE_TENANT_KEY, PLATFORM_SLUG } from '@/lib/console';
 import { SessionError, SessionProvider, useSession } from '@/lib/session';
@@ -103,6 +104,7 @@ function Form({ tenant, onTenant }: { tenant: string; onTenant: (t: string) => v
         {error ? <Alert tone={needCode && !code ? 'info' : 'danger'}>{error}</Alert> : null}
         <Button type="submit" loading={busy} fullWidth disabled={!email || !password}>{org.trim() !== tenant ? 'Continue' : 'Sign in'}</Button>
       </form>
+      <Link href={`/staff/forgot?tenant=${encodeURIComponent(org.trim())}`} className="mt-3 inline-flex min-h-11 items-center text-base font-semibold text-primary underline">Forgot your password?</Link>
     </Card>
   );
 }

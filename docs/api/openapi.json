@@ -1417,13 +1417,12 @@
         }
       }
     },
-    "/admin/integrations/paystack": {
-      "put": {
-        "operationId": "adminPutPaystackKeys",
-        "summary": "Set the Paystack keys (write-only)",
-        "description": "Stored encrypted; the secret key is never returned. Test keys only until go-live.",
+    "/admin/integrations": {
+      "get": {
+        "operationId": "adminIntegrationStatus",
+        "summary": "Which provider accounts this tenant uses, and when they were last checked",
         "tags": [
-          "Admin: payments"
+          "Admin: integrations"
         ],
         "parameters": [
           {
@@ -1456,6 +1455,166 @@
           "RATE_LIMITED",
           "INTERNAL"
         ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationStatus"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/integrations/dojah": {
+      "put": {
+        "operationId": "adminPutDojahKeys",
+        "summary": "Use this tenant's own Dojah app for identity checks (write-only)",
+        "description": "Checked with Dojah (balance call) before saving. Stored encrypted, never returned or audited.",
+        "tags": [
+          "Admin: integrations"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "integration.manage",
+        "x-permission-description": "Payment, SMS and map provider credentials",
+        "x-error-codes": [
+          "INTEGRATION_REJECTED",
+          "INTEGRATION_UNREACHABLE",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DojahKeys"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationStatus"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/integrations/paystack": {
+      "put": {
+        "operationId": "adminPutPaystackKeys",
+        "summary": "Set the Paystack keys (write-only)",
+        "description": "Checked with Paystack first; stored encrypted; the secret key is never returned. Live keys only on a live organisation and a server that allows them.",
+        "tags": [
+          "Admin: payments"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "integration.manage",
+        "x-permission-description": "Payment, SMS and map provider credentials",
+        "x-error-codes": [
+          "INTEGRATION_REJECTED",
+          "INTEGRATION_UNREACHABLE",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1473,6 +1632,256 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PaymentSettings"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/integrations/sms/test": {
+      "post": {
+        "operationId": "adminTestSms",
+        "summary": "Send one test text message (5 per hour)",
+        "tags": [
+          "Admin: integrations"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "integration.manage",
+        "x-permission-description": "Payment, SMS and map provider credentials",
+        "x-error-codes": [
+          "SMS_UNAVAILABLE",
+          "SMS_NOT_CONFIGURED",
+          "SMS_DAILY_LIMIT",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestSmsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestSmsResult"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/integrations/termii": {
+      "put": {
+        "operationId": "adminPutTermiiKeys",
+        "summary": "Use this tenant's own Termii account (write-only)",
+        "description": "The key is checked with Termii (balance call) before it is saved. Stored encrypted, never returned or audited.",
+        "tags": [
+          "Admin: integrations"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "integration.manage",
+        "x-permission-description": "Payment, SMS and map provider credentials",
+        "x-error-codes": [
+          "INTEGRATION_REJECTED",
+          "INTEGRATION_UNREACHABLE",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TermiiKeys"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationStatus"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/integrations/{provider}": {
+      "delete": {
+        "operationId": "adminRemoveIntegration",
+        "summary": "Stop using this tenant's own account (termii or dojah); the platform account is used again",
+        "tags": [
+          "Admin: integrations"
+        ],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "integration.manage",
+        "x-permission-description": "Payment, SMS and map provider credentials",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationStatus"
                 }
               }
             }
@@ -3184,6 +3593,333 @@
         }
       }
     },
+    "/admin/staff": {
+      "get": {
+        "operationId": "adminListStaff",
+        "summary": "Staff, their roles, pending invites and authenticators",
+        "tags": [
+          "Admin: staff"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "staff.manage",
+        "x-permission-description": "Create staff accounts and assign roles",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffList"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "adminInviteStaff",
+        "summary": "Invite a staff member by email (link valid 3 days)",
+        "description": "Only a super admin can invite another super admin.",
+        "tags": [
+          "Admin: staff"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "staff.manage",
+        "x-permission-description": "Create staff accounts and assign roles",
+        "x-error-codes": [
+          "EMAIL_IN_USE",
+          "ROLE_NOT_ALLOWED",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteStaffRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffInvite"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/staff/{id}/authenticator/reset": {
+      "post": {
+        "operationId": "adminResetAuthenticator",
+        "summary": "Clear a colleague's authenticator (lost phone); they enrol again at next sign-in",
+        "tags": [
+          "Admin: staff"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "staff.manage",
+        "x-permission-description": "Create staff accounts and assign roles",
+        "x-error-codes": [
+          "NOT_ON_YOURSELF",
+          "ROLE_NOT_ALLOWED",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffReasonRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffMember"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/staff/{id}/invite": {
+      "post": {
+        "operationId": "adminResendInvite",
+        "summary": "New invite link (the previous one stops working)",
+        "tags": [
+          "Admin: staff"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "staff.manage",
+        "x-permission-description": "Create staff accounts and assign roles",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffInviteResent"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/zones": {
       "get": {
         "operationId": "adminListZones",
@@ -3413,6 +4149,84 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Zone"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/invites/accept": {
+      "post": {
+        "operationId": "acceptInvite",
+        "summary": "Choose a password from a staff invite link",
+        "tags": [
+          "Auth"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [],
+        "x-error-codes": [
+          "LINK_INVALID",
+          "PASSWORD_WEAK",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkPasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkPasswordResult"
                 }
               }
             }
@@ -3715,6 +4529,162 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/password/forgot": {
+      "post": {
+        "operationId": "forgotPassword",
+        "summary": "Email a password reset link",
+        "description": "Same answer whether or not the email has an account. 3 per hour per email, 10 per hour per IP.",
+        "tags": [
+          "Auth"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [],
+        "x-error-codes": [
+          "RATE_LIMITED",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotPasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForgotPasswordResult"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/password/reset": {
+      "post": {
+        "operationId": "resetPassword",
+        "summary": "Choose a new password from an emailed link (signs out every device)",
+        "tags": [
+          "Auth"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [],
+        "x-error-codes": [
+          "LINK_INVALID",
+          "PASSWORD_WEAK",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkPasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkPasswordResult"
                 }
               }
             }
@@ -4100,6 +5070,165 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TotpEnrollment"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/banks": {
+      "get": {
+        "operationId": "listBanks",
+        "summary": "Nigerian banks (name and code)",
+        "tags": [
+          "Payments"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "me.read",
+        "x-permission-description": "Read own profile",
+        "x-error-codes": [
+          "BANKS_UNAVAILABLE",
+          "PAYMENTS_NOT_CONFIGURED",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankList"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/banks/resolve": {
+      "post": {
+        "operationId": "resolveBankAccount",
+        "summary": "Name on a bank account (10 lookups per 10 minutes)",
+        "tags": [
+          "Payments"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "me.update",
+        "x-permission-description": "Update own profile, addresses and devices",
+        "x-error-codes": [
+          "ACCOUNT_NOT_RESOLVED",
+          "BANKS_UNAVAILABLE",
+          "RATE_LIMITED",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveAccountRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolvedAccount"
                 }
               }
             }
@@ -5938,6 +7067,307 @@
         }
       }
     },
+    "/geo/places/autocomplete": {
+      "get": {
+        "operationId": "placeAutocomplete",
+        "summary": "Address suggestions as the customer types (Nigeria, near them)",
+        "tags": [
+          "Geo"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "sessionToken",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{8,64}$",
+              "description": "One token per address search (autocomplete then details), generated by the app"
+            }
+          },
+          {
+            "name": "lat",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            }
+          },
+          {
+            "name": "lng",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "me.update",
+        "x-permission-description": "Update own profile, addresses and devices",
+        "x-error-codes": [
+          "PLACES_UNAVAILABLE",
+          "RATE_LIMITED",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaceSuggestions"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/geo/places/{placeId}": {
+      "get": {
+        "operationId": "placeDetail",
+        "summary": "Pin and address of a chosen suggestion, and whether we deliver there",
+        "tags": [
+          "Geo"
+        ],
+        "parameters": [
+          {
+            "name": "placeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          },
+          {
+            "name": "sessionToken",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{8,64}$",
+              "description": "One token per address search (autocomplete then details), generated by the app"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "me.update",
+        "x-permission-description": "Update own profile, addresses and devices",
+        "x-error-codes": [
+          "PLACES_UNAVAILABLE",
+          "PLACE_NOT_FOUND",
+          "RATE_LIMITED",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Place"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/geo/reverse": {
+      "get": {
+        "operationId": "reverseGeocode",
+        "summary": "Street address for a map pin or GPS fix, and whether we deliver there",
+        "tags": [
+          "Geo"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          },
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            }
+          },
+          {
+            "name": "lng",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "me.update",
+        "x-permission-description": "Update own profile, addresses and devices",
+        "x-error-codes": [
+          "PLACES_UNAVAILABLE",
+          "RATE_LIMITED",
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Place"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/geo/serviceability": {
       "get": {
         "operationId": "checkServiceability",
@@ -6697,6 +8127,78 @@
         }
       }
     },
+    "/me/notifications": {
+      "get": {
+        "operationId": "listMyNotifications",
+        "summary": "The last 50 messages sent to me",
+        "tags": [
+          "Me"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "me.read",
+        "x-permission-description": "Read own profile",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationList"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/me/password": {
       "post": {
         "operationId": "changePassword",
@@ -6899,6 +8401,169 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PrivacySettings"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/push-token": {
+      "delete": {
+        "operationId": "removePushToken",
+        "summary": "Stop push notifications on this device (sign-out)",
+        "tags": [
+          "Me"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "me.update",
+        "x-permission-description": "Update own profile, addresses and devices",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushTokenRemove"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushTokenResult"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "registerPushToken",
+        "summary": "Receive push notifications on this device",
+        "description": "A token moves to whoever signed in last on the device.",
+        "tags": [
+          "Me"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "me.update",
+        "x-permission-description": "Update own profile, addresses and devices",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushTokenInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushTokenResult"
                 }
               }
             }
@@ -9979,6 +11644,78 @@
         }
       }
     },
+    "/platform/health/providers": {
+      "get": {
+        "operationId": "platformProviderHealth",
+        "summary": "Outside providers seen by this API process: calls, failures, circuit state",
+        "tags": [
+          "Platform"
+        ],
+        "parameters": [
+          {
+            "name": "X-Tenant",
+            "in": "header",
+            "required": false,
+            "description": "Tenant slug. Required on shared API hosts; white-label hosts resolve the tenant from the domain.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permission": "platform.read",
+        "x-permission-description": "Read tenants and platform-wide health",
+        "x-error-codes": [
+          "VALIDATION_FAILED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "TENANT_REQUIRED",
+          "TENANT_UNKNOWN",
+          "TENANT_SUSPENDED",
+          "TENANT_MISMATCH",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "INTERNAL"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderHealth"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "Client error. See `code` and x-error-codes.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/platform/tenants": {
       "get": {
         "operationId": "platformListTenants",
@@ -10979,6 +12716,34 @@
         "required": [
           "online"
         ]
+      },
+      "BankList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "code"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
       },
       "BranchCatalog": {
         "type": "object",
@@ -13177,9 +14942,12 @@
               "email": {
                 "type": "string"
               },
-              "temporaryPassword": {
+              "inviteUrl": {
                 "type": "string",
-                "description": "Shown once. The admin changes it and sets up an authenticator"
+                "description": "Emailed to the admin; shown once here in case the email does not arrive"
+              },
+              "emailed": {
+                "type": "boolean"
               },
               "signInUrl": {
                 "type": "string"
@@ -13187,7 +14955,8 @@
             },
             "required": [
               "email",
-              "temporaryPassword",
+              "inviteUrl",
+              "emailed",
               "signInUrl"
             ],
             "additionalProperties": false
@@ -13592,6 +15361,56 @@
           "commissionVatBps"
         ]
       },
+      "DojahKeys": {
+        "type": "object",
+        "properties": {
+          "appId": {
+            "type": "string",
+            "minLength": 6,
+            "maxLength": 100
+          },
+          "secretKey": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 200
+          },
+          "sandbox": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "appId",
+          "secretKey"
+        ]
+      },
+      "ForgotPasswordRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "ForgotPasswordResult": {
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "sent"
+        ],
+        "additionalProperties": false
+      },
       "Health": {
         "type": "object",
         "properties": {
@@ -13615,6 +15434,186 @@
           "status",
           "role",
           "version"
+        ],
+        "additionalProperties": false
+      },
+      "IntegrationStatus": {
+        "type": "object",
+        "properties": {
+          "sms": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "type": "string"
+              },
+              "account": {
+                "type": "string",
+                "enum": [
+                  "tenant",
+                  "platform",
+                  "none",
+                  "development"
+                ],
+                "description": "Whose account is used: this tenant's own, the platform's, none, or the development stand-in"
+              },
+              "senderId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "updatedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "ISO-8601 UTC"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "lastVerifiedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "ISO-8601 UTC"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "provider",
+              "account",
+              "senderId",
+              "updatedAt",
+              "lastVerifiedAt"
+            ],
+            "additionalProperties": false
+          },
+          "identity": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "type": "string"
+              },
+              "account": {
+                "type": "string",
+                "enum": [
+                  "tenant",
+                  "platform",
+                  "none",
+                  "development"
+                ],
+                "description": "Whose account is used: this tenant's own, the platform's, none, or the development stand-in"
+              },
+              "updatedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "ISO-8601 UTC"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "lastVerifiedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "ISO-8601 UTC"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "provider",
+              "account",
+              "updatedAt",
+              "lastVerifiedAt"
+            ],
+            "additionalProperties": false
+          },
+          "paystack": {
+            "type": "object",
+            "properties": {
+              "configured": {
+                "type": "boolean"
+              },
+              "mode": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "test",
+                      "live"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "updatedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "ISO-8601 UTC"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "lastVerifiedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "ISO-8601 UTC"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "configured",
+              "mode",
+              "updatedAt",
+              "lastVerifiedAt"
+            ],
+            "additionalProperties": false
+          },
+          "maps": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "type": "string"
+              },
+              "places": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "provider",
+              "places"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "sms",
+          "identity",
+          "paystack",
+          "maps"
         ],
         "additionalProperties": false
       },
@@ -13650,6 +15649,37 @@
           "qty"
         ],
         "additionalProperties": false
+      },
+      "InviteStaffRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 200,
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "ops_agent",
+              "support_agent",
+              "finance_agent",
+              "marketing_agent",
+              "tenant_super_admin"
+            ]
+          }
+        },
+        "required": [
+          "email",
+          "name",
+          "role"
+        ]
       },
       "ItemUnavailableInput": {
         "type": "object",
@@ -13722,6 +15752,43 @@
             "additionalProperties": false
           }
         ]
+      },
+      "LinkPasswordRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{40,64}$"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "token",
+          "password"
+        ]
+      },
+      "LinkPasswordResult": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "signInUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "signInUrl"
+        ],
+        "additionalProperties": false
       },
       "LocationAck": {
         "type": "object",
@@ -15157,6 +17224,56 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MyMerchant"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "NotificationList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "sent",
+                    "failed",
+                    "skipped"
+                  ]
+                },
+                "createdAt": {
+                  "type": "string",
+                  "description": "ISO-8601 UTC"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "title",
+                "body",
+                "status",
+                "createdAt"
+              ],
+              "additionalProperties": false
             }
           }
         },
@@ -16646,6 +18763,91 @@
           "publicKey"
         ]
       },
+      "Place": {
+        "type": "object",
+        "properties": {
+          "placeId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "formatted": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "location": {
+            "type": "object",
+            "properties": {
+              "lat": {
+                "type": "number"
+              },
+              "lng": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "lat",
+              "lng"
+            ],
+            "additionalProperties": false
+          },
+          "delivery": {
+            "$ref": "#/components/schemas/Serviceability"
+          }
+        },
+        "required": [
+          "placeId",
+          "formatted",
+          "location",
+          "delivery"
+        ],
+        "additionalProperties": false
+      },
+      "PlaceAutocompleteQuery": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "sessionToken": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{8,64}$",
+            "description": "One token per address search (autocomplete then details), generated by the app"
+          },
+          "lat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lng": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          }
+        },
+        "required": [
+          "q",
+          "sessionToken"
+        ]
+      },
+      "PlaceDetailQuery": {
+        "type": "object",
+        "properties": {
+          "sessionToken": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{8,64}$",
+            "description": "One token per address search (autocomplete then details), generated by the app"
+          }
+        },
+        "required": [
+          "sessionToken"
+        ]
+      },
       "PlaceOrderInput": {
         "type": "object",
         "properties": {
@@ -16673,6 +18875,45 @@
           "quoteId",
           "paymentMethod"
         ]
+      },
+      "PlaceSuggestions": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "placeId": {
+                  "type": "string"
+                },
+                "primary": {
+                  "type": "string"
+                },
+                "secondary": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "placeId",
+                "primary",
+                "secondary"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "provider",
+          "data"
+        ],
+        "additionalProperties": false
       },
       "PlatformTenant": {
         "type": "object",
@@ -17591,6 +19832,100 @@
         },
         "description": "Code, type, amount and funding are fixed once created: make a new code instead"
       },
+      "ProviderHealth": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "description": "ISO-8601 UTC"
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "circuit": {
+                  "type": "string",
+                  "enum": [
+                    "closed",
+                    "open",
+                    "half-open"
+                  ]
+                },
+                "calls": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "failures": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "retries": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "shortCircuited": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "averageMs": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "lastError": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lastErrorAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "ISO-8601 UTC"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "circuit",
+                "calls",
+                "failures",
+                "retries",
+                "shortCircuited",
+                "averageMs",
+                "lastError",
+                "lastErrorAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "at",
+          "providers"
+        ],
+        "additionalProperties": false
+      },
       "PublicUser": {
         "type": "object",
         "properties": {
@@ -17641,6 +19976,55 @@
           "phoneVerified",
           "hasPassword",
           "roles"
+        ],
+        "additionalProperties": false
+      },
+      "PushTokenInput": {
+        "type": "object",
+        "properties": {
+          "pushToken": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ios",
+              "android",
+              "web"
+            ]
+          },
+          "appVersion": {
+            "type": "string",
+            "maxLength": 30
+          }
+        },
+        "required": [
+          "pushToken",
+          "platform"
+        ]
+      },
+      "PushTokenRemove": {
+        "type": "object",
+        "properties": {
+          "pushToken": {
+            "type": "string",
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "pushToken"
+        ]
+      },
+      "PushTokenResult": {
+        "type": "object",
+        "properties": {
+          "registered": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "registered"
         ],
         "additionalProperties": false
       },
@@ -17994,6 +20378,54 @@
           "refreshToken"
         ]
       },
+      "ResolveAccountRequest": {
+        "type": "object",
+        "properties": {
+          "bankCode": {
+            "type": "string",
+            "pattern": "^[0-9A-Z]{3,10}$"
+          },
+          "accountNumber": {
+            "type": "string",
+            "pattern": "^\\d{10}$"
+          }
+        },
+        "required": [
+          "bankCode",
+          "accountNumber"
+        ]
+      },
+      "ResolvedAccount": {
+        "type": "object",
+        "properties": {
+          "accountName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountName"
+        ],
+        "additionalProperties": false
+      },
+      "ReverseGeocodeQuery": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lng": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          }
+        },
+        "required": [
+          "lat",
+          "lng"
+        ]
+      },
       "Review": {
         "type": "object",
         "properties": {
@@ -18256,6 +20688,122 @@
           "reason"
         ]
       },
+      "StaffInvite": {
+        "type": "object",
+        "properties": {
+          "staff": {
+            "$ref": "#/components/schemas/StaffMember"
+          },
+          "inviteUrl": {
+            "type": "string",
+            "description": "The link that was emailed; share it another way if the email did not arrive"
+          },
+          "emailed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "staff",
+          "inviteUrl",
+          "emailed"
+        ],
+        "additionalProperties": false
+      },
+      "StaffInviteResent": {
+        "type": "object",
+        "properties": {
+          "inviteUrl": {
+            "type": "string"
+          },
+          "emailed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "inviteUrl",
+          "emailed"
+        ],
+        "additionalProperties": false
+      },
+      "StaffList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffMember"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "StaffMember": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "invitePending": {
+            "type": "boolean",
+            "description": "Invited, password not chosen yet"
+          },
+          "authenticator": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "ISO-8601 UTC"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "name",
+          "status",
+          "roles",
+          "invitePending",
+          "authenticator",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "StaffReasonRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
       "SurgeWindow": {
         "type": "object",
         "properties": {
@@ -18354,6 +20902,57 @@
           "status",
           "reason"
         ]
+      },
+      "TermiiKeys": {
+        "type": "object",
+        "properties": {
+          "apiKey": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 200
+          },
+          "senderId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9 ]{3,11}$"
+          },
+          "baseUrl": {
+            "type": "string",
+            "pattern": "^https:\\/\\/[a-z0-9.-]+\\.termii\\.com\\/?$"
+          }
+        },
+        "required": [
+          "apiKey",
+          "senderId"
+        ]
+      },
+      "TestSmsRequest": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "minLength": 7,
+            "maxLength": 20
+          }
+        },
+        "required": [
+          "phone"
+        ]
+      },
+      "TestSmsResult": {
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "boolean"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sent",
+          "to"
+        ],
+        "additionalProperties": false
       },
       "Ticket": {
         "type": "object",

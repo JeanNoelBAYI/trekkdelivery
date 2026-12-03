@@ -4,7 +4,7 @@ import { CachedRouting, EstimateRouting, GoogleRouting, haversineM, routingFromE
 const ADMIRALTY = { lat: 6.4445, lng: 3.47 };
 const HOME = { lat: 6.44, lng: 3.475 };
 
-type Call = { url: string; init: { method: string; headers: Record<string, string>; body: string } };
+type Call = { url: string; init: { method: string; headers: Record<string, string>; body?: string } };
 function fakeFetch(respond: () => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>) {
   const calls: Call[] = [];
   const fn = async (url: string, init: Call['init']) => { calls.push({ url, init }); return respond(); };
@@ -32,7 +32,7 @@ describe('Google routing', () => {
     expect(c.url).toBe('https://routes.googleapis.com/directions/v2:computeRoutes');
     expect(c.url).not.toContain('secret-key');
     expect(c.init.headers).toMatchObject({ 'X-Goog-Api-Key': 'secret-key', 'X-Goog-FieldMask': 'routes.distanceMeters,routes.duration' });
-    expect(JSON.parse(c.init.body)).toMatchObject({
+    expect(JSON.parse(c.init.body!)).toMatchObject({
       origin: { location: { latLng: { latitude: 6.4445, longitude: 3.47 } } },
       destination: { location: { latLng: { latitude: 6.44, longitude: 3.475 } } },
       travelMode: 'DRIVE',

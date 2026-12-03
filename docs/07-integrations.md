@@ -23,6 +23,17 @@ Credentials are configured **per tenant** (in the tenant super-admin, stored enc
 | 17 | PDF rendering | Settlement statements, receipts (self-hosted, e.g. Playwright/Chromium or pdfmake) | Platform | None | 6 |
 | 18 | Courier insurance partner (optional) | Per-trip accident cover | Tenant | Commercial agreement (Q9) | 5 |
 
+## Status (2026-12-03, Phase 8)
+| Service | Built | Verified with real credentials | To switch on |
+|---|---|---|---|
+| Paystack | Payments, refunds, transfers, key check, bank list, account name | Yes (test mode) | Live: `PAYSTACK_LIVE_ALLOWED=true` in production + tenant taken live; turn off transfer OTP for automatic payouts |
+| Termii | SMS on the DND channel, platform or tenant account | No | `SMS_PROVIDER=termii` + `TERMII_API_KEY`, `TERMII_SENDER_ID` (registered), `TERMII_BASE_URL`; or a tenant enters its own in Setup |
+| Dojah | NIN check with name match | No | `KYC_PROVIDER=dojah` + `DOJAH_APP_ID`, `DOJAH_SECRET_KEY` (`DOJAH_SANDBOX=true` for sandbox keys) |
+| Google Maps | Routes (distance), Places autocomplete and details, reverse geocoding | No | `MAPS_PROVIDER=google` + `GOOGLE_MAPS_SERVER_KEY` (enable Routes API, Places API (New), Geocoding API; restrict by server IP) |
+| Expo push | Push to Android/iOS via Expo, outbox publisher | No (server tested; Expo Go cannot receive pushes) | `PUSH_PROVIDER=expo`; EAS project per app (its id in the app config) and a development build |
+| Email | SMTP: invites, password reset | Yes, locally (Mailpit) | `SMTP_URL` of Resend/Postmark/SES with a verified sending domain; `EMAIL_FROM`; `WEB_BASE_URL` (https) |
+| Flutterwave, Africa's Talking | Not built (decision T47) | | |
+
 ## Start now (long lead time)
 1. Paystack **test** account (instant) and the company compliance documents for live keys.
 2. **Termii sender ID registration** (several days; needs company documents).

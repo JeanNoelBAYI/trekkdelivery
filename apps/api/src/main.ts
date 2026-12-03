@@ -9,6 +9,10 @@ import { PgAuditWriter, PgUserStore } from './db/identity-stores';
 import { PgIdempotencyStore, PgOtpStore, PgSessionStore, PgTenantDirectory } from './db/stores';
 import { ConsoleSmsSender } from './identity/otp.service';
 import { routingFromEnv } from './routing/routing';
+import { dojahFromEnv, termiiFromEnv } from './integrations/integrations.service';
+import { DojahIdentityCheck, SandboxIdentityCheck, type DojahKeys } from './integrations/kyc';
+import { TermiiSmsSender, type TermiiKeys } from './integrations/sms';
+import { TenantSecrets } from './payments/tenant-secrets';
 
 async function main(): Promise<void> {
   const env = parseEnv(process.env);
@@ -25,18 +29,24 @@ async function main(): Promise<void> {
     redisDown = false;
   });
 
-  if (env.SMS_PROVIDER !== 'console') {
-    // The Termii adapter arrives with per-tenant secrets (Phase 8). Refuse to start rather than drop OTPs.
-    throw new Error(`SMS_PROVIDER=${env.SMS_PROVIDER} is not implemented yet`);
-  }
+  const limiter = new RedisRateLimiter(redis);
+  const secrets = new TenantSecrets(db, env);
+  // A tenant's own account when it has one, otherwise the platform's (decision T41).
+  const smsSender = env.SMS_PROVIDER === 'termii'
+    ? new TermiiSmsSender((t) => secrets.get<TermiiKeys>('termii', t), termiiFromEnv(env), limiter)
+    : new ConsoleSmsSender(env.DEV_SMS_OUTBOX_FILE);
+  const identityCheck = env.KYC_PROVIDER === 'dojah'
+    ? new DojahIdentityCheck((t) => secrets.get<DojahKeys>('dojah', t), dojahFromEnv(env), limiter)
+    : new SandboxIdentityCheck();
 
   const app = await createApp(env, {
     tenantDirectory: new PgTenantDirectory(db),
     idempotencyStore: new PgIdempotencyStore(db),
     sessionStore: new PgSessionStore(db),
     otpStore: new PgOtpStore(db),
-    smsSender: new ConsoleSmsSender(env.DEV_SMS_OUTBOX_FILE),
-    rateLimiter: new RedisRateLimiter(redis),
+    smsSender,
+    identityCheck,
+    rateLimiter: limiter,
     userStore: new PgUserStore(db),
     auditWriter: new PgAuditWriter(db),
     db,

@@ -1,6 +1,7 @@
 import { isApiError, type Schemas } from '@trekk/api-client';
 import * as Location from 'expo-location';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { registerPush, unregisterPush } from './lib/push';
 import { client, setSessionExpiredHandler } from './session';
 
 export type User = Schemas['PublicUser'];
@@ -132,7 +133,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     return () => { cancelled = true; sub?.remove(); clearInterval(flush); };
   }, [online, onJob, testLocation]);
 
+  // Push notifications follow the signed-in person on this device.
+  const userId = user?.id ?? null;
+  useEffect(() => { if (userId) void registerPush(client); }, [userId]);
+
   const signOut = useCallback(async () => {
+    await unregisterPush(client);
     await client.auth.logout().catch(() => undefined);
     setUser(null);
   }, []);

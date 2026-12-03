@@ -34,11 +34,12 @@ import { OrdersService } from './orders/orders.service';
 import { PaymentsService } from './payments/payments.service';
 import { HttpPaystack, PAYSTACK, PAYSTACK_TRANSFERS, type PaystackGateway, type TransferGateway } from './payments/paystack';
 import { TenantSecrets } from './payments/tenant-secrets';
+import { BanksController } from './payments/banks.controller';
 import { AdminDispatchController, CourierController, DispatchTimer } from './dispatch/dispatch.controller';
 import { CouriersService } from './dispatch/couriers.service';
 import { DispatchService } from './dispatch/dispatch.service';
 import { FinanceService } from './finance/finance.service';
-import { BrandingController, FinanceController, OpsController, PlatformController } from './ops/ops.controller';
+import { BrandingController, FinanceController, OpsController, PlatformController, PlatformHealthController } from './ops/ops.controller';
 import { OpsService } from './ops/ops.service';
 import { PlatformService } from './platform/platform.service';
 import { AdminCommissionController, PortalController } from './merchant-portal/portal.controller';
@@ -46,6 +47,18 @@ import { PortalService } from './merchant-portal/portal.service';
 import { PrivacyController, ReviewsController, SupportController } from './engagement/engagement.controller';
 import { EngagementService } from './engagement/engagement.service';
 import { AdminLedgerController } from './ledger/ledger.controller';
+import { IntegrationsController } from './integrations/integrations.controller';
+import { IntegrationsService, PROVIDER_FETCH } from './integrations/integrations.service';
+import { IDENTITY_CHECK, SandboxIdentityCheck, type IdentityCheck } from './integrations/kyc';
+import type { FetchLike } from './common/provider-http';
+import { PlacesController } from './geo/places.controller';
+import { AccountLinksController, StaffController } from './identity/account.controller';
+import { AccountService } from './identity/account.service';
+import { NotificationsController, OutboxTimer } from './notifications/notifications.controller';
+import { NotificationsService } from './notifications/notifications.service';
+import { ExpoPushSender, MemoryPushSender, PUSH_SENDER, type PushSender } from './notifications/push';
+import { MAILER, MemoryMailer, SmtpMailer, type Mailer } from './integrations/mailer';
+import { PLACES, placesFromEnv, type PlacesProvider } from './integrations/places';
 import { LedgerService } from './ledger/ledger.service';
 
 /**
@@ -69,6 +82,16 @@ export interface Adapters {
   /** Paystack HTTP client. Tests pass a fake. */
   paystack?: PaystackGateway;
   transfers?: TransferGateway;
+  /** Courier identity checks. Defaults to the development sandbox. */
+  identityCheck?: IdentityCheck;
+  /** Address search. Defaults to Google when MAPS_PROVIDER=google with a key, else the development list. */
+  places?: PlacesProvider;
+  /** Email. Defaults to SMTP_URL when set, else an in-memory mailbox. */
+  mailer?: Mailer;
+  /** Push. Defaults to Expo when PUSH_PROVIDER=expo, else in memory. */
+  push?: PushSender;
+  /** Fake HTTP for provider adapters built inside the module (credential checks). */
+  providerFetch?: FetchLike;
   /** Extra controllers (tests use this to mount probe routes). */
   extraControllers?: Array<new (...args: never[]) => unknown>;
   extraProviders?: Provider[];
@@ -86,7 +109,7 @@ export class AppModule implements NestModule {
         DiscoveryController, MerchantPortalController, AdminMerchantsController,
         CartController, AdminPricingController, AdminPromotionsController,
         OrdersController, MerchantOrdersController, AdminOrdersController, WebhooksController, AdminLedgerController,
-        ReviewsController, SupportController, PrivacyController, CourierController, AdminDispatchController, PortalController, AdminCommissionController, OpsController, FinanceController, BrandingController, PlatformController,
+        ReviewsController, SupportController, PrivacyController, CourierController, AdminDispatchController, PortalController, AdminCommissionController, OpsController, FinanceController, BrandingController, PlatformController, PlatformHealthController, IntegrationsController, PlacesController, AccountLinksController, StaffController, NotificationsController, BanksController,
         ...(a.extraControllers ?? []),
       ],
       providers: [
@@ -104,6 +127,14 @@ export class AppModule implements NestModule {
         { provide: ROUTING, useValue: a.routing ?? new EstimateRouting() },
         { provide: PAYSTACK, useValue: a.paystack ?? new HttpPaystack() },
         { provide: PAYSTACK_TRANSFERS, useValue: a.transfers ?? new HttpPaystack() },
+        { provide: MAILER, useValue: a.mailer ?? (env.SMTP_URL ? new SmtpMailer(env.SMTP_URL, env.EMAIL_FROM) : new MemoryMailer()) },
+        AccountService,
+        { provide: PUSH_SENDER, useValue: a.push ?? (env.PUSH_PROVIDER === 'expo' ? new ExpoPushSender(env.EXPO_ACCESS_TOKEN) : new MemoryPushSender()) },
+        NotificationsService, OutboxTimer,
+        { provide: PLACES, useValue: a.places ?? placesFromEnv(env) },
+        { provide: IDENTITY_CHECK, useValue: a.identityCheck ?? new SandboxIdentityCheck() },
+        ...(a.providerFetch ? [{ provide: PROVIDER_FETCH, useValue: a.providerFetch }] : []),
+        IntegrationsService,
         PricingService,
         CartService,
         TenantSecrets,

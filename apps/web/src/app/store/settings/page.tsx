@@ -22,6 +22,7 @@ export default function SettingsPage() {
   const [hours, setHours] = useState<Array<{ open: boolean; opens: string; closes: string }>>([]);
   const [bank, setBank] = useState<Schemas['MerchantBank'] | null>(null);
   const [bankCode, setBankCode] = useState('058');
+  const [banks, setBanks] = useState<Array<[string, string]>>(BANKS);
   const [account, setAccount] = useState('');
   const [accountName, setAccountName] = useState('');
   const [review, setReview] = useState<string[] | null>(null);
@@ -41,6 +42,8 @@ export default function SettingsPage() {
   }, [client, merchant, notice]);
   useEffect(() => {
     if (merchant) client.call(client.api.GET('/merchant/merchants/{id}/bank', { params: { path: { id: merchant.id } } })).then(setBank).catch(() => undefined);
+    // Full bank list from Paystack when the service has its keys; the short list otherwise.
+    client.call(client.api.GET('/banks')).then((b) => { if (b.data.length) setBanks(b.data.map((x) => [x.code, x.name])); }).catch(() => undefined);
   }, [client, merchant]);
 
   if (!merchant || !branch) return null;
@@ -110,16 +113,20 @@ export default function SettingsPage() {
         })), 'Opening hours saved.')}>Save opening hours</Button>
       </Card>
       <Card title="Bank account for payouts">
-        {bank?.accountLast4 ? <p className="mb-3 text-text">Current: {BANKS.find(([c]) => c === bank.bankCode)?.[1] ?? bank.bankCode} •••• {bank.accountLast4} ({bank.accountName})</p> : <Alert tone="warning">Add the account we pay you into. It is needed for approval.</Alert>}
+        {bank?.accountLast4 ? <p className="mb-3 text-text">Current: {banks.find(([c]) => c === bank.bankCode)?.[1] ?? bank.bankCode} •••• {bank.accountLast4} ({bank.accountName})</p> : <Alert tone="warning">Add the account we pay you into. It is needed for approval.</Alert>}
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="flex flex-col gap-1 text-sm font-medium text-text">Bank
             <select className="min-h-11 rounded-md border border-border-strong bg-surface px-3 text-base" value={bankCode} onChange={(e) => setBankCode(e.target.value)}>
-              {BANKS.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
+              {banks.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
             </select>
           </label>
           <TextField label="Account number" inputMode="numeric" maxLength={10} value={account} onChange={(e) => setAccount(e.target.value.replace(/\D/g, ''))} />
-          <TextField label="Account name" value={accountName} onChange={(e) => setAccountName(e.target.value)} />
+          <TextField label="Account name" value={accountName} onChange={(e) => setAccountName(e.target.value)} hint="Filled in by your bank when you check the number" />
         </div>
+        <Button className="mt-3" variant="secondary" disabled={account.length !== 10} loading={busy === 'resolve'} onClick={() => run('resolve', async () => {
+          const r = await client.call(client.api.POST('/banks/resolve', { body: { bankCode, accountNumber: account } }));
+          setAccountName(r.accountName);
+        }, 'The bank confirmed the name on this account.')}>Check name with the bank</Button>
         <Button className="mt-3" disabled={account.length !== 10 || accountName.trim().length < 2} loading={busy === 'bank'} onClick={() => run('bank', async () => {
           setBank(await client.call(client.api.PUT('/merchant/merchants/{id}/bank', { params: { path: { id: merchant.id } }, body: { bankCode, accountNumber: account, accountName: accountName.trim() } })));
           setAccount('');

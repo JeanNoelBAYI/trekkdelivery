@@ -26,6 +26,19 @@ const base = z.object({
   /** 32 bytes, base64. Encrypts sensitive columns (TOTP secrets). Production: data key unwrapped from KMS at boot. */
   DATA_ENCRYPTION_KEY: z.string().refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64-encoded'),
   SMS_PROVIDER: z.enum(['console', 'termii']).default('console'),
+  /** Public address of the web app, for links in emails (staff invites, password reset). */
+  WEB_BASE_URL: z.string().url().default('http://localhost:3100'),
+  /** SMTP for email: Mailpit locally (smtp://localhost:1025); Resend, Postmark or SES in production. */
+  SMTP_URL: z.string().url().optional(),
+  EMAIL_FROM: z.string().email().default('no-reply@trekk.test'),
+  /** Platform Termii account, used by tenants without their own (docs/07 #4). */
+  TERMII_API_KEY: z.string().optional(),
+  TERMII_SENDER_ID: z.string().regex(/^[A-Za-z0-9 ]{3,11}$/).optional(),
+  TERMII_BASE_URL: z.string().url().optional(),
+  /** Platform Dojah app for courier identity checks, used by tenants without their own (docs/07 #10). */
+  DOJAH_APP_ID: z.string().optional(),
+  DOJAH_SECRET_KEY: z.string().optional(),
+  DOJAH_SANDBOX: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** Development only: the console SMS sink also appends messages here (used by end-to-end tests). */
   DEV_SMS_OUTBOX_FILE: z.string().optional(),
   /** Comma-separated hosts treated as the shared API host (tenant then comes from X-Tenant). */
@@ -34,6 +47,14 @@ const base = z.object({
   GOOGLE_MAPS_SERVER_KEY: z.string().optional(),
   /** Courier identity checks. `sandbox` accepts any well-formed NIN except 00000000000 (always fails): development only. */
   KYC_PROVIDER: z.enum(['sandbox', 'dojah']).default('sandbox'),
+  /** Accept Paystack live keys (production only; tenants must also be live). */
+  PAYSTACK_LIVE_ALLOWED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** Push notifications: `log` keeps them in memory (development); `expo` sends through Expo's push service. */
+  PUSH_PROVIDER: z.enum(['log', 'expo']).default('log'),
+  /** Optional Expo access token (enhanced push security in the Expo project). */
+  EXPO_ACCESS_TOKEN: z.string().optional(),
+  /** Run the outbox publisher (notifications) in this process every N ms. 0 = off (a worker runs it). */
+  OUTBOX_TICK_MS: z.coerce.number().int().min(0).default(0),
   /** Run the dispatch engine (offers, timeouts) in this process every N ms. 0 = off (a worker runs it). */
   DISPATCH_TICK_MS: z.coerce.number().int().min(0).default(0),
   SHARED_API_HOSTS: z.string().default('localhost,127.0.0.1'),
@@ -44,6 +65,9 @@ export type Env = z.infer<typeof base> & { sharedApiHosts: ReadonlySet<string> }
 const schema = base.superRefine((e, ctx) => {
   if (e.MAPS_PROVIDER === 'google' && !e.GOOGLE_MAPS_SERVER_KEY) {
     ctx.addIssue({ code: 'custom', path: ['GOOGLE_MAPS_SERVER_KEY'], message: 'is required when MAPS_PROVIDER=google' });
+  }
+  if (e.PAYSTACK_LIVE_ALLOWED && e.NODE_ENV !== 'production') {
+    ctx.addIssue({ code: 'custom', path: ['PAYSTACK_LIVE_ALLOWED'], message: 'live payments are for production only' });
   }
   if (e.NODE_ENV !== 'production' && e.NODE_ENV !== 'staging') return;
   for (const key of ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET', 'HASH_PEPPER'] as const) {
@@ -62,6 +86,15 @@ const schema = base.superRefine((e, ctx) => {
   }
   if (e.KYC_PROVIDER === 'sandbox') {
     ctx.addIssue({ code: 'custom', path: ['KYC_PROVIDER'], message: 'the sandbox identity check is development-only' });
+  }
+  if (!e.SMTP_URL) {
+    ctx.addIssue({ code: 'custom', path: ['SMTP_URL'], message: 'is required outside development (staff invites and password reset are emailed)' });
+  }
+  if (e.WEB_BASE_URL.startsWith('http://')) {
+    ctx.addIssue({ code: 'custom', path: ['WEB_BASE_URL'], message: 'must be https outside development' });
+  }
+  if (e.PUSH_PROVIDER === 'log') {
+    ctx.addIssue({ code: 'custom', path: ['PUSH_PROVIDER'], message: 'push notifications must be sent (expo) outside development' });
   }
   if (e.SMS_PROVIDER === 'console') {
     ctx.addIssue({ code: 'custom', path: ['SMS_PROVIDER'], message: 'the console SMS sink is development-only' });

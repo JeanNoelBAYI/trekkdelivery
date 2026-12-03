@@ -4,7 +4,11 @@ import { ProblemError, Problems } from '../common/problem';
 import { RequestContextStore } from '../common/request-context';
 import { DB, type Db } from '../db/db';
 import { isUniqueViolation } from '../common/db-errors';
-import { hashPassword, randomToken } from '../identity/crypto';
+import { ENV, type Env } from '../config/env';
+import { CLOCK, type Clock } from '../common/clock';
+import { INVITE_TTL_MS, inviteEmail, newLinkToken } from '../identity/account.service';
+import { MAILER, type Mailer } from '../integrations/mailer';
+import { providerStats } from '../common/provider-http';
 
 /** The platform tenant (migration 20261209000000): Platform Console staff sign in here. */
 export const PLATFORM_TENANT_ID = '00000000-0000-4000-8000-0000000000f0';
@@ -16,15 +20,32 @@ export const PlatformProblems = {
 };
 
 /** Readable one-time password: 4 groups of 4 (≥ 16 characters, passes the password policy). */
-const temporaryPassword = () => randomToken(12).replace(/[-_]/g, 'x').slice(0, 16).match(/.{4}/g)!.join('-');
 
 @Injectable()
 export class PlatformService {
-  constructor(@Inject(DB) private readonly db: Db, @Inject(AUDIT_WRITER) private readonly audit: AuditWriter) {}
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(AUDIT_WRITER) private readonly audit: AuditWriter,
+    @Inject(ENV) private readonly env: Env,
+    @Inject(MAILER) private readonly mailer: Mailer,
+    @Inject(CLOCK) private readonly clock: Clock,
+  ) {}
 
   /** Platform permissions only count on the platform tenant (a tenant admin cannot reach other tenants). */
   private guard() {
     if (RequestContextStore.require().principal?.tenantId !== PLATFORM_TENANT_ID) throw PlatformProblems.notPlatform();
+  }
+
+  /** Outside providers as this API process sees them: calls, failures, retries, circuit state. */
+  providers() {
+    this.guard();
+    return {
+      at: new Date().toISOString(),
+      providers: [...providerStats.entries()].map(([name, s]) => ({
+        name, circuit: s.breaker(), calls: s.calls, failures: s.failures, retries: s.retries, shortCircuited: s.shortCircuited,
+        averageMs: s.calls ? Math.round(s.totalMs / s.calls) : null, lastError: s.lastError, lastErrorAt: s.lastErrorAt,
+      })).sort((a, b) => a.name.localeCompare(b.name)),
+    };
   }
 
   async list() {
@@ -50,14 +71,14 @@ export class PlatformService {
   }
 
   /**
-   * New tenant in "onboarding" with its first super admin (email + one-time password, shown once).
+   * New tenant in "onboarding" with its first super admin, invited by email (link valid 3 days, also shown once here).
    * The admin signs in at the tenant's console, sets up an authenticator (required for staff), and configures
    * cities, zones, pricing, payments and branding there: no code or deploy.
    */
   async create(b: { slug: string; name: string; primaryColor?: string; currency: string; admin: { email: string; name: string } }) {
     this.guard();
-    const password = temporaryPassword();
-    const passwordHash = await hashPassword(password);
+    const { token, hash } = newLinkToken();
+    const now = this.clock.now();
     const actor = RequestContextStore.require().principal!.userId;
     const id = await this.db.client.$transaction(async (tx) => {
       await tx.$executeRawUnsafe('SET LOCAL ROLE trekk_platform');
@@ -65,18 +86,26 @@ export class PlatformService {
         const t = await tx.tenant.create({
           data: { slug: b.slug, name: b.name, status: 'onboarding', defaultCurrency: b.currency, branding: { primaryColor: b.primaryColor ?? null, logoUrl: null } },
         });
-        const u = await tx.user.create({ data: { tenantId: t.id, email: b.admin.email, displayName: b.admin.name, passwordHash } });
+        const u = await tx.user.create({ data: { tenantId: t.id, email: b.admin.email.toLowerCase(), displayName: b.admin.name } });
         const role = await tx.role.findFirstOrThrow({ where: { tenantId: null, key: 'tenant_super_admin' }, select: { id: true } });
         await tx.roleAssignment.create({ data: { tenantId: t.id, userId: u.id, roleId: role.id, grantedBy: actor } });
+        await tx.authToken.create({ data: { tenantId: t.id, userId: u.id, purpose: 'invite', tokenHash: hash, expiresAt: new Date(now.getTime() + INVITE_TTL_MS), createdBy: actor, createdAt: now } });
         return t.id;
       } catch (e) {
         if (isUniqueViolation(e)) throw PlatformProblems.slugTaken();
         throw e;
       }
     });
-    await this.audit.write(auditRecord({ action: 'platform.tenant_created', entityType: 'tenant', entityId: id, after: { slug: b.slug, name: b.name, adminEmail: b.admin.email } }));
+    const inviteUrl = `${this.env.WEB_BASE_URL.replace(/\/+$/, '')}/staff/accept?tenant=${encodeURIComponent(b.slug)}&token=${token}`;
+    let emailed = true;
+    try {
+      await this.mailer.send({ to: b.admin.email, fromName: 'Trekk Delivery', ...inviteEmail({ tenantName: b.name, name: b.admin.name, url: inviteUrl }) });
+    } catch {
+      emailed = false;
+    }
+    await this.audit.write(auditRecord({ action: 'platform.tenant_created', entityType: 'tenant', entityId: id, after: { slug: b.slug, name: b.name, adminEmail: b.admin.email, emailed } }));
     const t = (await this.list()).data.find((x) => x.id === id)!;
-    return { tenant: t, admin: { email: b.admin.email, temporaryPassword: password, signInUrl: `/staff/sign-in?tenant=${b.slug}` } };
+    return { tenant: t, admin: { email: b.admin.email.toLowerCase(), inviteUrl, emailed, signInUrl: `/staff/sign-in?tenant=${b.slug}` } };
   }
 
   async setStatus(id: string, status: 'onboarding' | 'active' | 'suspended', reason: string) {

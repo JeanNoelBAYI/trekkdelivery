@@ -40,10 +40,19 @@ export class TenantSecrets {
     });
   }
 
-  async metadata(provider: string): Promise<{ updatedAt: Date } | null> {
-    const rows = await this.db.inTenant((tx) => tx.$queryRaw<Array<{ updatedAt: Date }>>`
-      SELECT updated_at AS "updatedAt" FROM tenant_secrets WHERE provider = ${provider}`);
+  async metadata(provider: string): Promise<{ updatedAt: Date; lastVerifiedAt: Date | null } | null> {
+    const rows = await this.db.inTenant((tx) => tx.$queryRaw<Array<{ updatedAt: Date; lastVerifiedAt: Date | null }>>`
+      SELECT updated_at AS "updatedAt", last_verified_at AS "lastVerifiedAt" FROM tenant_secrets WHERE provider = ${provider}`);
     return rows[0] ?? null;
+  }
+
+  /** The provider accepted these credentials (a balance or account call succeeded). */
+  async markVerified(provider: string): Promise<void> {
+    await this.db.inTenant((tx) => tx.$executeRaw`UPDATE tenant_secrets SET last_verified_at = now() WHERE provider = ${provider}`);
+  }
+
+  async remove(provider: string): Promise<boolean> {
+    return (await this.db.inTenant((tx) => tx.$executeRaw`DELETE FROM tenant_secrets WHERE provider = ${provider}`)) > 0;
   }
 
   async get<T>(provider: string, tenantId: string = RequestContextStore.requireTenant().id): Promise<T | null> {

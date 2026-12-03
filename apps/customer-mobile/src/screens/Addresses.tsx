@@ -1,7 +1,7 @@
 import { Alert, Badge, Body, Button, Card, Heading, TextField } from '@trekk/ui-native';
 import * as Location from 'expo-location';
-import { useState } from 'react';
-import { View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, View } from 'react-native';
 import { describe, useLoad } from '../lib/util';
 import type { ScreenProps } from '../nav';
 import { client } from '../session';
@@ -62,6 +62,34 @@ export function AddressFormScreen({ navigation }: ScreenProps<'AddressForm'>) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [inZone, setInZone] = useState<string | null | undefined>(undefined);
+  // Address search: one session token per form, so Google bills the whole search as one session.
+  const sessionToken = useMemo(() => `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`, []);
+  const [query, setQuery] = useState('');
+  const [suggestions, setSuggestions] = useState<Array<{ placeId: string; primary: string; secondary: string | null }>>([]);
+  const [searchDown, setSearchDown] = useState(false);
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 3) { setSuggestions([]); return; }
+    const t = setTimeout(() => {
+      client.call(client.api.GET('/geo/places/autocomplete', { params: { query: { q, sessionToken, ...(pin ? { lat: pin.lat, lng: pin.lng } : {}) } } }))
+        .then((r) => { setSuggestions(r.data); setSearchDown(false); })
+        .catch(() => { setSuggestions([]); setSearchDown(true); });
+    }, 350);
+    return () => clearTimeout(t);
+  }, [query, sessionToken, pin]);
+
+  const choosePlace = async (placeId: string, primary: string) => {
+    setError(null);
+    try {
+      const p = await client.call(client.api.GET('/geo/places/{placeId}', { params: { path: { placeId }, query: { sessionToken } } }));
+      setPin({ ...p.location, source: primary });
+      if (p.formatted) setFormatted(p.formatted);
+      setInZone(p.delivery.serviceable ? p.delivery.zone?.name ?? null : null);
+      setSuggestions([]); setQuery('');
+    } catch (e) {
+      setError(describe(e, 'Could not open that place. Try your location or an area.'));
+    }
+  };
 
   const check = async (p: { lat: number; lng: number }) => {
     const s = await client.call(client.api.GET('/geo/serviceability', { params: { query: p } })).catch(() => null);
@@ -76,7 +104,14 @@ export function AddressFormScreen({ navigation }: ScreenProps<'AddressForm'>) {
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       const p = { lat: pos.coords.latitude, lng: pos.coords.longitude };
       setPin({ ...p, source: `Your location (±${Math.round(pos.coords.accuracy ?? 0)} m)` });
-      await check(p);
+      // Street name for the pin when Google knows one; the customer can still edit it.
+      const r = await client.call(client.api.GET('/geo/reverse', { params: { query: p } })).catch(() => null);
+      if (r) {
+        if (r.formatted && !formatted.trim()) setFormatted(r.formatted);
+        setInZone(r.delivery.serviceable ? r.delivery.zone?.name ?? null : null);
+      } else {
+        await check(p);
+      }
     } catch {
       setError('Could not get your location. Choose an area below instead.');
     } finally {
@@ -106,6 +141,19 @@ export function AddressFormScreen({ navigation }: ScreenProps<'AddressForm'>) {
   return (
     <Page footer={<Button title="Save address" onPress={save} loading={saving} disabled={!pin || formatted.trim().length < 3} />}>
       <Card title="1. Where is it?">
+        <TextField label="Search for your street or building" value={query} onChangeText={setQuery} placeholder="e.g. Admiralty Way" autoComplete="off" maxLength={120} />
+        {suggestions.length ? (
+          <View accessibilityRole="list" style={{ gap: 4 }}>
+            {suggestions.map((s) => (
+              <Pressable key={s.placeId} accessibilityRole="button" accessibilityLabel={`${s.primary}${s.secondary ? `, ${s.secondary}` : ''}`}
+                onPress={() => void choosePlace(s.placeId, s.primary)} style={{ minHeight: 48, paddingVertical: 8, justifyContent: 'center' }}>
+                <Body>{s.primary}</Body>
+                {s.secondary ? <Body muted>{s.secondary}</Body> : null}
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+        {searchDown ? <Body muted>Search is not available right now. Use your location or an area.</Body> : null}
         <Button title="Use my current location" variant="secondary" onPress={useMyLocation} loading={locating} />
         <Body muted>Or choose the area:</Body>
         <ChipRow label="Delivery area">

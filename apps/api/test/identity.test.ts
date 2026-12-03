@@ -32,8 +32,16 @@ describe('environment', () => {
     expect(() => parseEnv(prod)).toThrow(/JWT_ACCESS_SECRET[\s\S]*HASH_PEPPER[\s\S]*JWT_REFRESH_SECRET[\s\S]*SMS_PROVIDER/);
   });
   it('accepts real secrets', () => {
-    const env = parseEnv({ ...prod, JWT_ACCESS_SECRET: 'a'.repeat(40), JWT_REFRESH_SECRET: 'b'.repeat(40), HASH_PEPPER: 'c'.repeat(40), SMS_PROVIDER: 'termii', DATA_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'), MAPS_PROVIDER: 'google', GOOGLE_MAPS_SERVER_KEY: 'k', KYC_PROVIDER: 'dojah' });
+    const env = parseEnv({ ...prod, JWT_ACCESS_SECRET: 'a'.repeat(40), JWT_REFRESH_SECRET: 'b'.repeat(40), HASH_PEPPER: 'c'.repeat(40), SMS_PROVIDER: 'termii', DATA_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'), MAPS_PROVIDER: 'google', GOOGLE_MAPS_SERVER_KEY: 'k', KYC_PROVIDER: 'dojah', SMTP_URL: 'smtp://user:pass@smtp.example.com:587', WEB_BASE_URL: 'https://app.example.com', PUSH_PROVIDER: 'expo' });
     expect(env.PORT).toBe(3000);
+  });
+  it('needs email, https links and real push outside development; live Paystack only in production', () => {
+    const ok = { ...prod, JWT_ACCESS_SECRET: 'a'.repeat(40), JWT_REFRESH_SECRET: 'b'.repeat(40), HASH_PEPPER: 'c'.repeat(40), SMS_PROVIDER: 'termii', DATA_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'), MAPS_PROVIDER: 'google', GOOGLE_MAPS_SERVER_KEY: 'k', KYC_PROVIDER: 'dojah', SMTP_URL: 'smtp://smtp.example.com', WEB_BASE_URL: 'https://app.example.com', PUSH_PROVIDER: 'expo' };
+    expect(() => parseEnv({ ...ok, SMTP_URL: undefined })).toThrow(/SMTP_URL/);
+    expect(() => parseEnv({ ...ok, WEB_BASE_URL: 'http://app.example.com' })).toThrow(/WEB_BASE_URL: must be https/);
+    expect(() => parseEnv({ ...ok, PUSH_PROVIDER: 'log' })).toThrow(/PUSH_PROVIDER/);
+    expect(() => parseEnv({ ...ok, NODE_ENV: 'staging', PAYSTACK_LIVE_ALLOWED: 'true' })).toThrow(/PAYSTACK_LIVE_ALLOWED/);
+    expect(parseEnv({ ...ok, NODE_ENV: 'production', PAYSTACK_LIVE_ALLOWED: 'true' }).PAYSTACK_LIVE_ALLOWED).toBe(true);
   });
   it('needs road distance (google, with its key) outside development', () => {
     expect(() => parseEnv(prod)).toThrow(/MAPS_PROVIDER: delivery fees need road distance/);

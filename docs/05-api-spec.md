@@ -119,6 +119,14 @@ POST /admin/orders/{id}/transition {event, reasonCode, note}    [A] permissioned
 POST /admin/orders/{id}/refunds {amount, reason}                [A] limit from role
 ```
 
+### Accounts, notifications, address search, banks (Phase 8)
+```
+✅ POST /auth/password/forgot {email} (202, same answer for unknown emails) · POST /auth/password/reset {token, password} · POST /auth/invites/accept {token, password}
+✅ PUT|DELETE /me/push-token {pushToken, platform} · GET /me/notifications
+✅ GET  /geo/places/autocomplete?q&sessionToken&lat&lng · GET /geo/places/{placeId}?sessionToken · GET /geo/reverse?lat&lng   (signed in; each answer includes "do we deliver there")
+✅ GET  /banks · POST /banks/resolve {bankCode, accountNumber}
+```
+
 ### Couriers & dispatch
 Built in Phase 5 (✅). The original outline is kept below for the parts still to come.
 ```
@@ -201,6 +209,10 @@ POST /admin/disputes/{id}/resolve {outcome, refundAmount?}
 
 ### Tenant super admin
 ```
+✅ GET  /admin/integrations · PUT /admin/integrations/{termii|dojah} (checked before saving, write-only) · DELETE /admin/integrations/{termii|dojah} · POST /admin/integrations/sms/test
+✅ GET|POST /admin/staff · POST /admin/staff/{id}/invite (new link) · POST /admin/staff/{id}/authenticator/reset {reason}   staff.manage
+```
+```
 CRUD /admin/roles · /admin/staff (invite) · /admin/cities · /admin/zones (GeoJSON)
 ✅ GET|PUT /admin/pricing-rules · DELETE /admin/pricing-rules/{id}   config.manage (scope: tenant default, city or zone; surge windows; PRICING_DEFAULT_REQUIRED)
 CRUD /admin/tax-rules · /admin/commission-rules · /admin/settings
@@ -213,6 +225,7 @@ GET  /admin/audit-logs?actor&entity&action · GET|PUT /admin/feature-flags
 
 ### Platform console
 ```
+✅ GET  /platform/health/providers (platform.read) · calls, failures, retries, circuit state per provider
 ✅ GET|POST /platform/tenants (platform tenant only; first super admin with a one-time password) · ✅ POST /platform/tenants/{id}/status {active|suspended, reason}
 CRUD /platform/plans · GET /platform/billing/invoices
 GET|PUT /platform/feature-flags · GET /platform/health · GET /platform/audit-logs

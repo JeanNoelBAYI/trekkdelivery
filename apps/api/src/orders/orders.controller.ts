@@ -133,11 +133,11 @@ export class AdminOrdersController {
   @Put('integrations/paystack') @Can('integration.manage')
   @Contract({
     operationId: 'adminPutPaystackKeys', tag: 'Admin: payments', summary: 'Set the Paystack keys (write-only)',
-    description: 'Stored encrypted; the secret key is never returned. Test keys only until go-live.',
-    body: PaystackKeysBody, response: { status: 200, schema: PaymentSettingsSchema },
+    description: 'Checked with Paystack first; stored encrypted; the secret key is never returned. Live keys only on a live organisation and a server that allows them.',
+    body: PaystackKeysBody, response: { status: 200, schema: PaymentSettingsSchema }, errors: ['INTEGRATION_REJECTED', 'INTEGRATION_UNREACHABLE'],
   })
   putPaystack(@ValidBody() b: z.infer<typeof PaystackKeysBody>) {
-    return this.orders.putPaystackKeys(b, false);
+    return this.orders.putPaystackKeys(b);
   }
 }
 

@@ -1,5 +1,6 @@
 import type { Schemas } from '@trekk/api-client';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { registerPush, unregisterPush } from './lib/push';
 import { client, setSessionExpiredHandler } from './session';
 
 export type User = Schemas['PublicUser'];
@@ -49,7 +50,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [addresses, chosenId],
   );
 
+  // Push notifications follow the signed-in person on this device.
+  const userId = user?.id ?? null;
+  useEffect(() => { if (userId) void registerPush(client); }, [userId]);
+
   const signOut = useCallback(async () => {
+    await unregisterPush(client);
     await client.auth.logout().catch(() => undefined);
     setUser(null);
   }, []);

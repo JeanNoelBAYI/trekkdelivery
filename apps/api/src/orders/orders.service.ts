@@ -8,6 +8,8 @@ import { canonicalJson, CartProblems, CartService } from '../cart/cart.service';
 import { CLOCK, type Clock } from '../common/clock';
 import { ProblemError, Problems } from '../common/problem';
 import { RequestContextStore, type Principal } from '../common/request-context';
+import { ENV, type Env } from '../config/env';
+import { IntegrationProblems } from '../integrations/integrations.service';
 import { DB, type Db, type Tx } from '../db/db';
 import { Policies } from '../identity/policies';
 import { toMoney } from '../openapi/common-schemas';
@@ -69,6 +71,7 @@ export class OrdersService {
     private readonly carts: CartService,
     private readonly payments: PaymentsService,
     private readonly secrets: TenantSecrets,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   // ───────────── Views ─────────────
@@ -585,11 +588,21 @@ export class OrdersService {
     return after;
   }
 
-  async putPaystackKeys(b: z.infer<typeof PaystackKeysBody>, allowLive: boolean) {
-    if (b.secretKey.startsWith('sk_live_') && !allowLive) {
-      throw Problems.validation([{ path: 'secretKey', message: 'Live keys are enabled at go-live (Phase 8). Use test keys for now' }]);
+  /**
+   * Live keys need both the platform switch (PAYSTACK_LIVE_ALLOWED, production only) and a tenant the platform
+   * has taken live. Every key is checked with Paystack before it is saved.
+   */
+  async putPaystackKeys(b: z.infer<typeof PaystackKeysBody>) {
+    const tenant = RequestContextStore.requireTenant();
+    if (b.secretKey.startsWith('sk_live_')) {
+      if (!this.env.PAYSTACK_LIVE_ALLOWED) throw Problems.validation([{ path: 'secretKey', message: 'Live keys are not accepted on this server. Use test keys' }]);
+      if (tenant.status !== 'active') throw Problems.validation([{ path: 'secretKey', message: 'Live keys are accepted once the platform has taken this organisation live' }]);
     }
+    const check = this.paystack.checkKey ? await this.paystack.checkKey(b.secretKey) : 'valid';
+    if (check === 'invalid') throw IntegrationProblems.rejected('Paystack', 'The secret key was refused');
+    if (check === 'unreachable') throw IntegrationProblems.unreachable('Paystack');
     await this.secrets.put('paystack', { secretKey: b.secretKey, publicKey: b.publicKey });
+    if (this.paystack.checkKey) await this.secrets.markVerified('paystack');
     // The secret never reaches the audit log; only which kind of key was set.
     await this.audit.write(auditRecord({ action: 'integration.paystack.updated', entityType: 'integration', entityId: 'paystack', after: { mode: b.secretKey.slice(3, 7), publicKey: b.publicKey } }));
     return this.settings();

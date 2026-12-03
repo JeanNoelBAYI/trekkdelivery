@@ -4,6 +4,7 @@
  */
 import { Logger } from '@nestjs/common';
 import { ProblemError } from '../common/problem';
+import { ProviderHttp, type FetchLike } from '../common/provider-http';
 
 export interface LatLng { readonly lat: number; readonly lng: number }
 
@@ -48,8 +49,6 @@ export class EstimateRouting implements RoutingProvider {
   }
 }
 
-type FetchFn = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal: AbortSignal }) =>
-  Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
 /**
  * Google Routes API (computeRoutes). Asks only for distance and duration (field mask), which
@@ -59,12 +58,17 @@ type FetchFn = (url: string, init: { method: string; headers: Record<string, str
 export class GoogleRouting implements RoutingProvider {
   private readonly log = new Logger('GoogleRouting');
 
+  private readonly http: ProviderHttp;
+
   constructor(
     private readonly apiKey: string,
     private readonly fallback: RoutingProvider = new EstimateRouting(),
-    private readonly fetchFn: FetchFn = fetch as unknown as FetchFn,
-    private readonly timeoutMs = 3000,
-  ) {}
+    fetchFn?: FetchLike,
+    timeoutMs = 3000,
+  ) {
+    // One quick retry: a quote waits on this call, and the estimate is a fine answer if Google is slow.
+    this.http = new ProviderHttp('google-routes', { ...(fetchFn ? { fetchFn } : {}), timeoutMs, retries: 1, backoffMs: 100 });
+  }
 
   async route(from: LatLng, to: LatLng): Promise<RouteResult> {
     const body = {
@@ -75,18 +79,14 @@ export class GoogleRouting implements RoutingProvider {
     };
     let json: unknown;
     try {
-      const res = await this.fetchFn('https://routes.googleapis.com/directions/v2:computeRoutes', {
+      const res = await this.http.request('https://routes.googleapis.com/directions/v2:computeRoutes', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Goog-Api-Key': this.apiKey,
-          'X-Goog-FieldMask': 'routes.distanceMeters,routes.duration',
-        },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(this.timeoutMs),
+        headers: { 'X-Goog-Api-Key': this.apiKey, 'X-Goog-FieldMask': 'routes.distanceMeters,routes.duration' },
+        body,
+        safeToRetry: true,
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      json = await res.json();
+      json = res.body;
     } catch (e) {
       this.log.warn(`falling back to estimate: ${e instanceof Error ? e.message : String(e)}`);
       return this.fallback.route(from, to);

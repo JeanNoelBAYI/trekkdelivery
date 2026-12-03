@@ -11,6 +11,7 @@ const NAV = [
   { href: '/admin/couriers', label: 'Riders' },
   { href: '/admin/stores', label: 'Stores' },
   { href: '/admin/finance', label: 'Finance' },
+  { href: '/admin/staff', label: 'Staff' },
   { href: '/admin/setup', label: 'Setup' },
 ];
 

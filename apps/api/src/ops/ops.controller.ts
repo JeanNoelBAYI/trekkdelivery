@@ -68,7 +68,10 @@ const CreateTenantBody = apiSchema('CreateTenantInput', 'request', z.object({
 }));
 const CreatedTenantSchema = apiSchema('CreatedTenant', 'response', z.object({
   tenant: TenantSummary,
-  admin: z.object({ email: z.string(), temporaryPassword: z.string().describe('Shown once. The admin changes it and sets up an authenticator'), signInUrl: z.string() }),
+  admin: z.object({
+    email: z.string(), inviteUrl: z.string().describe('Emailed to the admin; shown once here in case the email does not arrive'),
+    emailed: z.boolean(), signInUrl: z.string(),
+  }),
 }));
 const TenantStatusBody = apiSchema('TenantStatusInput', 'request', z.object({ status: z.enum(['onboarding', 'active', 'suspended']), reason: Reason }));
 const BrandingBody = apiSchema('BrandingInput', 'request', z.object({
@@ -183,6 +186,26 @@ export class BrandingController {
   @Contract({ operationId: 'setBranding', tag: 'Admin: setup', summary: 'Name, brand colour and logo', body: BrandingBody, response: { status: 200, schema: BrandingSchema } })
   set(@ValidBody() b: z.infer<typeof BrandingBody>) {
     return this.platform.setBranding(b);
+  }
+}
+
+const ProvidersSchema = apiSchema('ProviderHealth', 'response', z.object({
+  at: Timestamp,
+  providers: z.array(z.object({
+    name: z.string(), circuit: z.enum(['closed', 'open', 'half-open']), calls: z.number().int(), failures: z.number().int(),
+    retries: z.number().int(), shortCircuited: z.number().int(), averageMs: z.number().int().nullable(),
+    lastError: z.string().nullable(), lastErrorAt: Timestamp.nullable(),
+  })),
+}));
+
+@Controller('platform/health')
+export class PlatformHealthController {
+  constructor(private readonly platform: PlatformService) {}
+
+  @Get('providers') @Can('platform.read')
+  @Contract({ operationId: 'platformProviderHealth', tag: 'Platform', summary: 'Outside providers seen by this API process: calls, failures, circuit state', response: { status: 200, schema: ProvidersSchema } })
+  providers() {
+    return this.platform.providers();
   }
 }
 
