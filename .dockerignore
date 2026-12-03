@@ -1,0 +1,18 @@
+# Build context for infra/docker/*.Dockerfile: sources only. Dependencies are installed inside the image
+# (native modules such as argon2 must be built for Linux), and nothing secret is ever sent to the builder.
+**/node_modules
+**/dist
+**/dist-web
+**/dist-android
+**/.next
+**/test-results
+**/playwright-report
+**/.turbo
+**/coverage
+**/src/generated
+.git
+.env
+.env.*
+!.env.example
+**/*.log
+scripts/load/out-*.json
