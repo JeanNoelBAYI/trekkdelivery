@@ -176,13 +176,16 @@ GET  /admin/merchants · POST /admin/merchants/{id}/{approve|reject|suspend|reac
 
 ### Finance
 ```
+✅ GET  /admin/ops/live                              [A ops] orders in progress with delay reasons, unassigned jobs, riders online
+✅ GET  /admin/orders/{id} · POST /admin/orders/{id}/cancel {reason} · POST /admin/orders/{id}/refund {reason, amount?} (compensation after delivery)
+✅ POST /admin/dispatch/deliveries/{id}/reassign {reason, courierId?} (also after pickup)
 GET  /admin/finance/overview?period            [A finance]
 ✅ GET  /admin/ledger/trial-balance                 [A finance] finance.read: every account, debits, credits, balance; balanced flag
 ✅ GET  /admin/ledger/orders/{id}                    [A finance] transactions and entries for one order
 GET  /admin/ledger/accounts/{id}/entries
-GET  /admin/settlements · POST /admin/settlements/run {period} · POST /admin/settlements/{id}/approve
-GET  /admin/payouts · POST /admin/payouts/batches/{id}/approve
-GET  /admin/reconciliation?date  → matched / unmatched PSP vs ledger
+✅ GET|POST /admin/finance/payout-batches {kind: merchant|courier}   [A finance] settlement.run to create; net amounts from the ledger
+✅ GET  /admin/finance/payout-batches/{id} · POST …/{id}/approve (maker-checker: not the creator; Paystack transfers) · POST …/{id}/cancel
+✅ GET  /admin/finance/reconciliation                  [A finance] payout records vs ledger; PSP statement matching later
 GET  /admin/reports/{type}.csv
 ```
 
@@ -205,12 +208,12 @@ CRUD /admin/tax-rules · /admin/commission-rules · /admin/settings
 ✅ GET|PUT /admin/payments/settings {codEnabled, codMaxOrder}   integration.manage
 PUT  /admin/integrations/{sms|email|maps} (write-only secrets) · POST …/test
 GET  /admin/audit-logs?actor&entity&action · GET|PUT /admin/feature-flags
-PUT  /admin/branding · /admin/legal-pages
+✅ PUT  /admin/branding (config.manage) · /admin/legal-pages later
 ```
 
 ### Platform console
 ```
-CRUD /platform/tenants · POST /platform/tenants/{id}/{suspend|activate}
+✅ GET|POST /platform/tenants (platform tenant only; first super admin with a one-time password) · ✅ POST /platform/tenants/{id}/status {active|suspended, reason}
 CRUD /platform/plans · GET /platform/billing/invoices
 GET|PUT /platform/feature-flags · GET /platform/health · GET /platform/audit-logs
 POST /platform/tenants/{id}/break-glass {reason, durationMin}

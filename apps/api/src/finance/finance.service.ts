@@ -169,6 +169,11 @@ export class FinanceService {
         });
         const { recipientCode } = await this.transfers.createRecipient(keys.secretKey, { name: x.accountName!, accountNumber: account, bankCode: x.bankCode! });
         const t = await this.transfers.transfer(keys.secretKey, { amountKobo: Number(x.amountKobo), recipientCode, reference: x.reference, reason: `Payout ${batch.kind === 'merchant' ? 'store' : 'rider'} ${x.name}` });
+        if (t.status === 'otp') {
+          // The Paystack account confirms each transfer with an OTP: nothing was sent. Automated payouts need it off.
+          await this.db.inTenant((tx) => tx.payout.update({ where: { id: x.id }, data: { status: 'failed', recipientCode, transferCode: t.transferCode, failureReason: 'Paystack asks for an OTP on every transfer: turn off transfer OTP in the Paystack dashboard, then run a new batch' } }));
+          continue;
+        }
         await this.db.inTenant(async (tx) => {
           await tx.payout.update({
             where: { id: x.id },

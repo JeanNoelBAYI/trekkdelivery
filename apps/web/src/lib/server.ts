@@ -8,7 +8,19 @@ export const API_URL = process.env.API_URL ?? 'http://localhost:3000';
 export const TENANT_SLUG = process.env.TENANT_SLUG ?? 'demo-lagos';
 const SECURE = process.env.NODE_ENV === 'production';
 
-export const REFRESH_COOKIE = 'trekk_rt';
+const REFRESH_COOKIE = 'trekk_rt';
+
+/**
+ * Which tenant a session call is for. The web app serves its own tenant (TENANT_SLUG) to customers and stores; the staff
+ * consoles can sign in to another tenant (the platform, or a tenant being set up), named by the X-Trekk-Tenant header.
+ * The API still checks that every token belongs to the tenant it is used with.
+ */
+export function requestTenant(req: Request): string {
+  const t = req.headers.get('x-trekk-tenant');
+  return t && /^[a-z][a-z0-9-]{1,39}$/.test(t) ? t : TENANT_SLUG;
+}
+/** One refresh cookie per tenant, so a console session never replaces the customer or store session. */
+export const refreshCookie = (tenant: string) => (tenant === TENANT_SLUG ? REFRESH_COOKIE : `${REFRESH_COOKIE}.${tenant}`);
 
 export async function tenantProfile(): Promise<Schemas['TenantProfile']> {
   try {
@@ -21,14 +33,14 @@ export async function tenantProfile(): Promise<Schemas['TenantProfile']> {
 }
 
 /** Calls the API from the web server, forwarding the browser's IP so per-IP rate limits still apply per person. */
-export async function apiPost(path: string, body: unknown, extra: Record<string, string> = {}): Promise<Response> {
+export async function apiPost(path: string, body: unknown, extra: Record<string, string> = {}, tenant = TENANT_SLUG): Promise<Response> {
   const h = await headers();
   const clientIp = h.get('x-forwarded-for')?.split(',')[0]?.trim() ?? h.get('x-real-ip') ?? '';
   return fetch(`${API_URL}/v1${path}`, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      'X-Tenant': TENANT_SLUG,
+      'X-Tenant': tenant,
       ...(clientIp ? { 'X-Forwarded-For': clientIp } : {}),
       ...(h.get('user-agent') ? { 'User-Agent': h.get('user-agent')! } : {}),
       ...extra,
@@ -52,16 +64,16 @@ export async function assertSameOrigin(req: Request): Promise<NextResponse | nul
 }
 
 /** Keeps the refresh token server-side in an httpOnly cookie and returns everything else to the browser. */
-export async function withSession(apiRes: Response): Promise<NextResponse> {
+export async function withSession(apiRes: Response, tenant = TENANT_SLUG): Promise<NextResponse> {
   const body = (await apiRes.json().catch(() => ({}))) as Record<string, unknown>;
   if (!apiRes.ok) return NextResponse.json(body, { status: apiRes.status, headers: { 'content-type': 'application/problem+json' } });
   const { refreshToken, refreshTokenExpiresAt, ...rest } = body as Schemas['TokenResponse'];
-  (await cookies()).set(REFRESH_COOKIE, refreshToken, {
+  (await cookies()).set(refreshCookie(tenant), refreshToken, {
     httpOnly: true, secure: SECURE, sameSite: 'strict', path: '/session', expires: new Date(refreshTokenExpiresAt),
   });
   return NextResponse.json({ ...rest, refreshToken: '', refreshTokenExpiresAt });
 }
 
-export async function clearSession(): Promise<void> {
-  (await cookies()).delete({ name: REFRESH_COOKIE, path: '/session' });
+export async function clearSession(tenant = TENANT_SLUG): Promise<void> {
+  (await cookies()).delete({ name: refreshCookie(tenant), path: '/session' });
 }
