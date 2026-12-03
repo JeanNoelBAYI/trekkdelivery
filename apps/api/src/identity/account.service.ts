@@ -11,6 +11,7 @@ import { MAILER, type Mailer } from '../integrations/mailer';
 import { hashPassword, passwordProblem } from './crypto';
 import { STAFF_ROLES } from './permissions';
 import { SessionService } from './session.service';
+import { BREACHED_PASSWORDS, breachedMessage, type BreachedPasswords } from './breached-passwords';
 
 export const INVITE_TTL_MS = 72 * 3600_000;
 export const RESET_TTL_MS = 60 * 60_000;
@@ -58,6 +59,7 @@ export class AccountService {
     @Inject(RATE_LIMITER) private readonly limiter: RateLimiter,
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly sessions: SessionService,
+    @Inject(BREACHED_PASSWORDS) private readonly breached: BreachedPasswords,
   ) {}
 
   private link(path: string, token: string) {
@@ -123,6 +125,7 @@ export class AccountService {
     const { user } = found;
     const weak = passwordProblem(password, [user.displayName ?? '', user.email?.split('@')[0] ?? '', user.phoneE164?.slice(-7) ?? '']);
     if (weak) throw new ProblemError(400, 'PASSWORD_WEAK', weak);
+    if ((await this.breached.check(password)) === 'breached') throw new ProblemError(400, 'PASSWORD_WEAK', `This password ${breachedMessage}`);
     const passwordHash = await hashPassword(password);
     await this.db.inTenant(async (tx) => {
       const n = await tx.authToken.updateMany({ where: { id: found.tokenId, usedAt: null }, data: { usedAt: now } });

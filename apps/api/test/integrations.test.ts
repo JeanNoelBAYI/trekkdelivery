@@ -474,6 +474,21 @@ describe('push notifications (outbox publisher)', () => {
     expect(mine.map((n: { kind: string }) => n.kind)).toEqual(['order.accepted']);
     expect((await t.query(`SELECT 1 FROM notifications WHERE kind = 'order.delivered'`)).rows).toHaveLength(0);
 
+    // Failure: the push service is down. The failure is logged, the event still counts as handled, nothing crashes.
+    push.down = true;
+    await as('owner', http().post(`/v1/merchant/orders/${o.id}/transition`)).send({ event: 'merchant_cancel', reason: 'Gas ran out' }).expect(200);
+    const r = await publish();
+    expect(r.failed).toBeGreaterThan(0);
+    expect((await t.query<{ s: string; e: string }>(`SELECT status AS s, error AS e FROM notifications WHERE kind = 'order.cancelled'`)).rows).toEqual([{ s: 'failed', e: 'connect ECONNREFUSED' }]);
+    expect((await t.query(`SELECT 1 FROM outbox_events WHERE published_at IS NULL AND type = 'order.status_changed'`)).rows).toHaveLength(0);
+    push.down = false;
+
+    // Failure: a malformed event (poison message) is retried, never blocks the others, and is given up after 10 attempts.
+    await t.exec(`INSERT INTO outbox_events (tenant_id, aggregate_type, aggregate_id, version, type, payload, occurred_at)
+      VALUES ('${A}', 'order', gen_random_uuid(), 1, 'order.status_changed', '{"orderId":"not-a-uuid","to":"DELIVERED"}', '${clock.now().toISOString()}')`);
+    for (let i = 0; i < 12; i++) await publish();
+    expect((await t.query<{ a: number; p: string | null }>(`SELECT attempts AS a, published_at AS p FROM outbox_events WHERE payload->>'orderId' = 'not-a-uuid'`)).rows).toEqual([{ a: 10, p: null }]);
+
     await as('ada', http().delete('/v1/me/push-token')).send({ pushToken: 'ExponentPushToken[ada-phone-123]' }).expect(200);
     expect((await t.query(`SELECT 1 FROM devices WHERE push_token = 'ExponentPushToken[ada-phone-123]'`)).rows).toHaveLength(0);
   });

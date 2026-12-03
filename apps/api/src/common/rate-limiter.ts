@@ -1,3 +1,4 @@
+import { ProblemError } from './problem';
 /**
  * Fixed-window counter. Production uses Redis (INCR + EXPIRE in one MULTI) so limits hold
  * across API pods. Rules are data so the tenant super admin can tune them later.
@@ -59,5 +60,21 @@ export class MemoryRateLimiter implements RateLimiter {
       remaining: Math.max(0, limit - w.count),
       retryAfterSeconds: allowed ? 0 : Math.ceil((w.resetAt - t) / 1000),
     };
+  }
+}
+
+/**
+ * When the limiter's store (Redis) is unreachable, limited actions (OTP, logins, address search, SMS)
+ * fail closed with a clear 503 instead of a 500, and everything else keeps serving.
+ */
+export class FailClosedRateLimiter implements RateLimiter {
+  constructor(private readonly inner: RateLimiter, private readonly onError: (e: unknown) => void = () => {}) {}
+  async hit(key: string, limit: number, windowSeconds: number, now?: Date): Promise<RateDecision> {
+    try {
+      return await this.inner.hit(key, limit, windowSeconds, now);
+    } catch (e) {
+      this.onError(e);
+      throw new ProblemError(503, 'TEMPORARILY_UNAVAILABLE', 'This is briefly unavailable. Try again in a minute');
+    }
   }
 }

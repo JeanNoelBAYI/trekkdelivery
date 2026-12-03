@@ -28,7 +28,7 @@
     "@trekk/domain": "workspace:^",
     "ioredis": "^6.1.0",
     "jose": "^6.2.19",
-    "nodemailer": "^7",
+    "nodemailer": "^10.6.3",
     "pg": "^8.23.1",
     "pglite-prisma-adapter": "^0.7.2",
     "reflect-metadata": "^0.2.2",
@@ -53,6 +53,6 @@
     "tsx": "^4.23.15",
     "typescript": "^5.7.0",
     "unplugin-swc": "^2.0.0",
-    "vitest": "^3.0.0"
+    "vitest": "^4.1.12"
   }
 }

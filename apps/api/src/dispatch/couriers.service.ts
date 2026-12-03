@@ -154,28 +154,35 @@ export class CouriersService {
     return this.profile(p);
   }
 
-  /** GPS batch from the app: history for every point, live position from the newest recent one. */
+  /**
+   * GPS batch from the app: history for every point, live position from the newest recent one.
+   * The hottest write in the system (every online courier, every 4–15 s), so it is two statements:
+   * who is this courier (and their active job), then one INSERT of all points with the live-position UPDATE.
+   */
   async location(p: Principal, points: z.infer<typeof LocationBody>['points']) {
     const now = this.clock.now();
     return this.db.inTenant(async (tx) => {
-      const c = await this.mine(tx, p);
-      const job = await tx.delivery.findFirst({ where: { courierId: c.id, status: { in: [...COURIER_ACTIVE_DELIVERY_STATES] } }, select: { id: true } });
+      const [c] = await tx.$queryRaw<Array<{ id: string; tenantId: string; online: boolean; job: string | null }>>`
+        SELECT c.id::text, c.tenant_id::text AS "tenantId", c.online,
+               (SELECT d.id::text FROM deliveries d WHERE d.courier_id = c.id AND d.status::text = ANY(${[...COURIER_ACTIVE_DELIVERY_STATES]}::text[]) LIMIT 1) AS job
+        FROM couriers c WHERE c.user_id = ${p.userId}::uuid`;
+      if (!c) throw Problems.notFound('Courier profile');
       // Clock skew guard: points from the future are clamped to now.
       const clean = points.map((pt) => ({ ...pt, at: new Date(Math.min(new Date(pt.at).getTime(), now.getTime())) }))
         .sort((a, b) => a.at.getTime() - b.at.getTime());
-      for (const pt of clean) {
-        await tx.$executeRaw`
-          INSERT INTO courier_locations (tenant_id, courier_id, delivery_id, location, accuracy_m, heading, speed_kmh, recorded_at, received_at)
-          VALUES (${c.tenantId}::uuid, ${c.id}::uuid, ${job?.id ?? null}::uuid, ST_SetSRID(ST_MakePoint(${pt.lng}, ${pt.lat}), 4326)::geography,
-                  ${pt.accuracyM === undefined ? null : Math.round(pt.accuracyM)}, ${pt.heading === undefined ? null : Math.round(pt.heading) % 360},
-                  ${pt.speedKmh === undefined ? null : Math.round(pt.speedKmh)}, ${pt.at}, ${now})`;
-      }
       const latest = clean.at(-1)!;
-      if (now.getTime() - latest.at.getTime() <= LIVE_MAX_AGE_MS) {
-        await tx.$executeRaw`
-          UPDATE couriers SET last_location = ST_SetSRID(ST_MakePoint(${latest.lng}, ${latest.lat}), 4326)::geography, last_location_at = ${latest.at}
-          WHERE id = ${c.id}::uuid AND (last_location_at IS NULL OR last_location_at <= ${latest.at})`;
-      }
+      const live = now.getTime() - latest.at.getTime() <= LIVE_MAX_AGE_MS;
+      const int = (v: number | undefined, mod?: number) => (v === undefined ? null : mod ? Math.round(v) % mod : Math.round(v));
+      await tx.$executeRaw`
+        WITH ins AS (
+          INSERT INTO courier_locations (tenant_id, courier_id, delivery_id, location, accuracy_m, heading, speed_kmh, recorded_at, received_at)
+          SELECT ${c.tenantId}::uuid, ${c.id}::uuid, ${c.job}::uuid, ST_SetSRID(ST_MakePoint(p.lng, p.lat), 4326)::geography, p.acc, p.hd, p.sp, p.at, ${now}
+          FROM unnest(${clean.map((x) => x.lat)}::float8[], ${clean.map((x) => x.lng)}::float8[], ${clean.map((x) => int(x.accuracyM))}::int[],
+                      ${clean.map((x) => int(x.heading, 360))}::int[], ${clean.map((x) => int(x.speedKmh))}::int[], ${clean.map((x) => x.at.toISOString())}::timestamptz[])
+               AS p(lat, lng, acc, hd, sp, at)
+          RETURNING 1)
+        UPDATE couriers SET last_location = ST_SetSRID(ST_MakePoint(${latest.lng}, ${latest.lat}), 4326)::geography, last_location_at = ${latest.at}
+        WHERE ${live} AND id = ${c.id}::uuid AND (last_location_at IS NULL OR last_location_at <= ${latest.at}) AND (SELECT count(*) FROM ins) > 0`;
       return { accepted: clean.length, online: c.online };
     });
   }

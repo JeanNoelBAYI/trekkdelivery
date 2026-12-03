@@ -169,13 +169,20 @@ export class DispatchService {
     return jobId ? this.job(p, jobId) : { declined: true as const };
   }
 
-  /** The courier's live offer, if any (polled by the app; push comes with the realtime gateway). */
+  /**
+   * The courier's live offer, if any. Polled by every online courier's app (push wakes it sooner), so the usual
+   * "no offer" answer is one query: the courier's status and their pending offer together.
+   */
   async currentOffer(p: Principal) {
     const now = this.clock.now();
     return this.db.inTenant(async (tx) => {
-      const c = await this.courierOf(tx, p);
-      const o = await tx.deliveryOffer.findFirst({ where: { courierId: c.id, status: 'pending', expiresAt: { gt: now } } });
-      if (!o) return { offer: null };
+      const [row] = await tx.$queryRaw<Array<{ status: string; offerId: string | null }>>`
+        SELECT c.status::text AS status,
+               (SELECT o.id::text FROM delivery_offers o WHERE o.courier_id = c.id AND o.status = 'pending' AND o.expires_at > ${now} LIMIT 1) AS "offerId"
+        FROM couriers c WHERE c.user_id = ${p.userId}::uuid`;
+      if (!row || row.status !== 'approved') throw DeliveryProblems.notCourier();
+      if (!row.offerId) return { offer: null };
+      const o = await tx.deliveryOffer.findUniqueOrThrow({ where: { id: row.offerId } });
       const view = await this.jobView(tx, o.deliveryId, false);
       return {
         offer: {

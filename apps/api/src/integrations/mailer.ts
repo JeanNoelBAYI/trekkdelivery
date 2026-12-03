@@ -32,7 +32,7 @@ export class SmtpMailer implements Mailer {
   private readonly stats = { calls: 0, failures: 0, retries: 0, shortCircuited: 0, lastError: null as string | null, lastErrorAt: null as string | null, totalMs: 0 };
 
   constructor(url: string, private readonly fromAddress: string) {
-    this.transport = createTransport(url, { connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 10_000 });
+    this.transport = createTransport({ url, connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 10_000 });
     const breaker = this.breaker;
     providerStats.set('email', Object.assign(this.stats, { breaker: () => breaker.state }));
   }

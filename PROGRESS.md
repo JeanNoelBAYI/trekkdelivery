@@ -1,6 +1,6 @@
 # Trekk Delivery — Development Progress
 
-Last updated: 2026-12-03 · Current phase: **8 — Integrations hardening: code complete, waiting for provider accounts and staging** (exit criterion "all integrations verified with real credentials on staging" not met yet: Paystack test and email are verified; Termii, Dojah, Google Maps and Expo push need accounts). Phase 7 complete 2026-12-03; Phase 6 complete 2026-12-02; Phase 5 complete 2026-12-02; Phase 4 complete 2026-12-02; Phase 3 complete 2026-12-01; Phase 2a complete 2026-12-01
+Last updated: 2026-12-03 · Current phase: **9 — Testing and optimisation: complete 2026-12-03** (reports in `docs/reports/`; no open critical or high findings; carried to Phase 10: external penetration test and the full-peak load rerun on staging). **Phase 8 — integrations hardening: code complete, waiting for provider accounts and staging** (exit criterion "all integrations verified with real credentials on staging" not met yet: Paystack test and email are verified; Termii, Dojah, Google Maps and Expo push need accounts). Phase 7 complete 2026-12-03; Phase 6 complete 2026-12-02; Phase 5 complete 2026-12-02; Phase 4 complete 2026-12-02; Phase 3 complete 2026-12-01; Phase 2a complete 2026-12-01
 
 ## Completed
 | Item | Evidence |
@@ -70,9 +70,20 @@ Last updated: 2026-12-03 · Current phase: **8 — Integrations hardening: code 
 | **Push notifications** | `PUT/DELETE /me/push-token` (Expo tokens; a token follows whoever signed in last on the device), `GET /me/notifications`. **Outbox publisher**: reads committed events and tells the store (new order, cancelled), the customer (accepted, rejected, rider assigned, picked up, arrived, delivered, failed, refunded) and the rider (new job offer); at most once per event, person and channel (unique index written before sending); events older than 30 minutes are not announced; dead devices are dropped. Expo push service (100 per request). Both apps register after sign-in and unregister at sign-out. Runs in the API (`OUTBOX_TICK_MS`) |
 | **Paystack go-live rules** | Keys are checked with Paystack (`/balance`) before saving; live keys need `PAYSTACK_LIVE_ALLOWED` (production only, refused at boot elsewhere) and a tenant the platform has taken live. Bank list (`GET /banks`, de-duplicated) and account-name lookup (`POST /banks/resolve`, 10 per 10 minutes); the store portal fills the account name from the bank |
 | **Production settings refused at boot** | Outside development the API refuses to start without SMTP, with an http (not https) web address, with push left in memory, or with live Paystack outside production (in addition to the earlier SMS, maps and identity checks) |
+| **Phase 9: security** | OWASP ASVS L2 review (`docs/reports/phase9-security-review.md`): 11 findings, 10 fixed (vulnerable `nodemailer`, `vitest`/`tinypool` and `effect` upgraded; breached-password check through Have I Been Pwned with k-anonymity; security headers on the API and a CSP + HSTS on the web; pool exhaustion and Redis outages answer 503 instead of 500; readiness probe and graceful drain), 1 accepted (build-tool `minimatch`). Access-control matrix over every route, secret scan over the whole git history, dependency audit and migration drift check, all in CI |
+| **Phase 9: testing and performance** | `docs/reports/phase9-test-report.md`: failure-scenario suite (Redis/DB down, drain, SMS/email/push down, poison events, hanging providers), migration tests (RLS after every release, upgrade with live data), accessibility audit of every console page (0 axe violations, keyboard-only sign-in), dispatch simulation, k6 load model for 50k orders/day and 5k couriers. Optimisations: one-round-trip tenant setup, GPS batches in 5 round trips instead of 9, one-query offer polling, couriers poll every 10 s when push is on |
 | Code on GitHub | https://github.com/JeanNoelBAYI/trekkdelivery (private), branch `main` |
 
 ## In progress
+- **Phase 9: testing and optimisation** (exit: reports attached; no open critical/high findings) — done 2026-12-03
+  - [x] Dependency audit and fixes; secret scan of the whole history; both in CI
+  - [x] Access-control matrix (every route × every role, other tenants, forged tokens); security headers; breached-password check
+  - [x] Failure-scenario suite; readiness probe and graceful drain
+  - [x] Load model and runs (k6), fixes for pool exhaustion and the hot paths; capacity projection
+  - [x] Migration tests and schema drift check (CI)
+  - [x] Accessibility audit; dispatch simulation
+  - [x] Reports: `docs/reports/phase9-security-review.md`, `docs/reports/phase9-test-report.md`
+  - Carried to Phase 10: external penetration test on staging; full-peak load rerun on staging from a separate machine; nonce-based CSP
 - **Phase 8: integrations hardening** (exit test: all integrations verified with real credentials on staging)
   - [x] Slice 1: provider client (timeouts, retries, circuit breaker, cost ceilings, health), Termii, Dojah, Google Places, email, staff invites and password reset, push and the outbox publisher, Paystack key checks and bank lookup (done 2026-12-03)
   - [x] Slice 2: consoles (Setup accounts, Staff tab, forgot/reset/accept pages, platform providers card), customer address search, push registration in both apps, store bank-name check (done 2026-12-03)
@@ -103,7 +114,7 @@ Last updated: 2026-12-03 · Current phase: **8 — Integrations hardening: code 
   - [x] Slice 4: ledger persistence, state machine and ledger property tests, the API-level journey test (done 2026-12-01)
 
 ## Outstanding (Phase 2a)
-- [ ] Readiness probe (Postgres + Redis) and graceful drain
+- [x] Readiness probe (Postgres + Redis) and graceful drain (done 2026-12-03, Phase 9)
 - [ ] Separate worker process (`ROLE=worker`) for dispatch, maintenance and the outbox publisher (they run inside the API for now)
 - [ ] Audit chain verification job (writer is done and used by auth)
 - [x] Staff onboarding: invite flow and authenticator reset by an admin (done 2026-12-03, Phase 8)
@@ -156,10 +167,14 @@ Last updated: 2026-12-03 · Current phase: **8 — Integrations hardening: code 
 | Maintenance and the outbox publisher run inside the API | Fine for one API process; several pods would each run them (both are safe to run twice: idempotent work, SKIP LOCKED, unique notification rows) | Separate worker process (`ROLE=worker`) |
 | Not verified with real credentials: Termii, Dojah, Google Places/Geocoding/Routes, Expo push, production email | Built against each provider's documented API and tested with fakes at the HTTP level | Enter the keys (Setup or env) and run the checks; see docs/07 |
 | Notifications are push only | No SMS fallback when a person has no device registered (logged as skipped) | SMS for critical messages if pilots show missed deliveries |
+| Full-peak load (850 requests/s) not demonstrated | The development laptop saturates at about 300 requests/s (CPU 92% with k6, Postgres and the API on one machine); one API process sustains 170 requests/s with no errors | Rerun `scripts/load/k6-peak.js` on staging from a separate machine (Phase 10) |
+| No external penetration test yet | Automated security tests and an ASVS review only | Independent test on staging before go-live |
+| Web CSP allows inline scripts | Needed by Next.js without nonces; React escapes all output and no third-party scripts load | Nonce-based CSP |
+| Breached-password check calls an outside service | Fails open (logged) if Have I Been Pwned is unreachable; only 5 hex characters of the hash leave the server | Accepted (decision T49) |
 | MinIO replaced by SeaweedFS locally | MinIO stopped publishing public images. Only affects local S3 emulation; production is AWS S3 | Revisit when uploads are built (Phase 5) |
 
 ## Technical decisions
-See `docs/00-decisions.md §2` (T1–T47). Phase 2a additions:
+See `docs/00-decisions.md §2` (T1–T50). Phase 2a additions:
 - Platform fees are **VAT-exclusive**. Courier pay is a **separate rule** from the customer delivery fee. Revenue is recognised **at delivery**. Partial refunds don't change order status.
 - Handover from `PREPARING` and pickup from `COURIER_ASSIGNED` are allowed deliberately (real-world friction).
 - **T11 Prisma 7 with driver adapters** (`pg` in production, PGlite in tests). The generated client lives in `apps/api/src/generated` (gitignored, regenerated by every script).
@@ -248,3 +263,12 @@ See `docs/00-decisions.md §2` (T1–T47). Phase 2a additions:
 | 2026-12-03 | Whole API suite on real Postgres 16 + PostGIS 3.4 + Redis 7 | **289/289 passed** (PGlite + PostGIS: 285 + 4 Redis skipped). Repo typecheck 9/9 |
 | 2026-12-03 | Real Paystack test API: key check (real key valid, wrong key invalid), bank list (300 banks; duplicates per code found and removed), account name (Zenith 1000000001 → "QA TEST") | Pass |
 | 2026-12-03 | **Browser, real SMTP (Mailpit)**: Phase 8 test (admin invites a colleague → email → password → sign in with authenticator; forgot password → email → reset → sign in; reused link refused; admin resets her authenticator → she enrols again; test text from Setup) and the Phase 7 test now following the emailed tenant invitation and the live Paystack key check | **11/11 web e2e passed** (3 mobile duplicates skipped by design); customer app 4/4, courier app 1/1. First runs found test races (two tests sharing the demo admin's authenticator; old test tenants with the same name) |
+| 2026-12-03 | Dependency audit | Before: 2 critical, 5 high, 20 moderate. After upgrades: **0 critical, 0 high**, 2 moderate (build tooling, accepted) |
+| 2026-12-03 | Secret scan (all 21 commits + working tree, 8 key patterns + local .env values) | No secrets found |
+| 2026-12-03 | Access-control matrix (150 operations; 836 role × route refusals; other tenant; 7 kinds of forged token; public routes with junk input) + security headers + breached passwords | **8/8 passed** (live Have I Been Pwned: `password123` refused) |
+| 2026-12-03 | Failure scenarios (Redis down, readiness, drain, SMS down, email down, hanging provider) + push down and poison event | **5 + 1 passed** |
+| 2026-12-03 | Migrations: 13 in order with RLS after each release; upgrade with live data; drift check | **2/2 passed**; drift: 0 unexpected differences |
+| 2026-12-03 | Whole API suite on real Postgres 16 + PostGIS 3.4 + Redis 7 | **304/304 passed** (PGlite: 300 + 4 Redis skipped). Repo typecheck 9/9 |
+| 2026-12-03 | Browser: all web tests incl. the accessibility audit, under the new CSP; customer app; courier app | **12/12** (4 skipped by design), **4/4**, **1/1** |
+| 2026-12-03 | Load (k6, laptop): 1 API process at 20% of peak | **170 requests/s, 0 errors**, p50 20–26 ms. First runs found 500s on pool exhaustion (fixed: 503 BUSY) and slow GPS writes (fixed). 4 processes: laptop CPU 92% at 270 requests/s; full peak not demonstrable here |
+| 2026-12-03 | Dispatch simulation (12 couriers, 3 min, 10× speed) | Re-offers after declines and expiries, every ledger transaction balanced |

@@ -9,6 +9,7 @@ import type { RootStack } from '../nav';
 import { client } from '../session';
 import { useApp } from '../state';
 import { Line, Page, Row } from '../ui';
+import { hasPush, onJobPush } from '../lib/push';
 
 type Offer = NonNullable<Schemas['CurrentOffer']['offer']>;
 type Job = Schemas['CourierJob'];
@@ -43,7 +44,8 @@ export function WorkScreen() {
 
   useFocusEffect(useCallback(() => { void loadJobs(); }, [loadJobs]));
 
-  // Offers arrive by polling every 3 s while online and free (push comes with the realtime gateway).
+  // Offers: polled while online and free, every 3 s, or every 10 s when push notifications are on (a job push
+  // triggers an immediate check).
   useEffect(() => {
     if (!online || jobs.length) { setOffer(null); return; }
     let stop = false;
@@ -56,8 +58,9 @@ export function WorkScreen() {
       if (r.offer) setSecondsLeft(r.offer.secondsLeft);
     };
     void poll();
-    const t = setInterval(poll, 3000);
-    return () => { stop = true; clearInterval(t); };
+    const t = setInterval(poll, hasPush() ? 10_000 : 3000);
+    const unsubscribe = onJobPush(() => void poll());
+    return () => { stop = true; clearInterval(t); unsubscribe(); };
   }, [online, jobs.length]);
 
   // Countdown between polls.

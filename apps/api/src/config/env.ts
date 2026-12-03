@@ -14,6 +14,10 @@ const base = z.object({
   ROLE: z.enum(['api', 'realtime', 'worker']).default('api'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   DATABASE_URL: z.string().url(),
+  /** Refuse passwords found in breaches (Have I Been Pwned range API, k-anonymous). Default: on, except in tests. */
+  PASSWORD_BREACH_CHECK: z.enum(['hibp', 'off']).optional(),
+  /** Database connections per process. pods × DB_POOL_MAX must stay below Postgres max_connections. */
+  DB_POOL_MAX: z.coerce.number().int().min(2).max(200).default(20),
   REDIS_URL: z.string().url(),
   JWT_ACCESS_SECRET: z.string().min(16),
   JWT_REFRESH_SECRET: z.string().min(16),
@@ -55,6 +59,8 @@ const base = z.object({
   EXPO_ACCESS_TOKEN: z.string().optional(),
   /** Run the outbox publisher (notifications) in this process every N ms. 0 = off (a worker runs it). */
   OUTBOX_TICK_MS: z.coerce.number().int().min(0).default(0),
+  /** Check every response against its contract. Default: on in development and tests, off elsewhere (load tests turn it off). */
+  CONTRACT_CHECK: z.enum(['on', 'off']).optional(),
   /** Run the dispatch engine (offers, timeouts) in this process every N ms. 0 = off (a worker runs it). */
   DISPATCH_TICK_MS: z.coerce.number().int().min(0).default(0),
   SHARED_API_HOSTS: z.string().default('localhost,127.0.0.1'),

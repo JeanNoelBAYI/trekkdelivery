@@ -16,7 +16,7 @@ export class ResponseCheckInterceptor implements NestInterceptor {
   private readonly enabled: boolean;
 
   constructor(private readonly reflector: Reflector, @Inject(ENV) env: Env) {
-    this.enabled = env.NODE_ENV === 'development' || env.NODE_ENV === 'test';
+    this.enabled = env.CONTRACT_CHECK ? env.CONTRACT_CHECK === 'on' : env.NODE_ENV === 'development' || env.NODE_ENV === 'test';
   }
 
   intercept(ctx: ExecutionContext, next: CallHandler): Observable<unknown> {

@@ -48,7 +48,10 @@ export class ExpoPushSender implements PushSender {
 /** Development and tests: remembers what would have been sent. */
 export class MemoryPushSender implements PushSender {
   readonly sent: PushMessage[] = [];
+  /** Tests: simulate the push service being unreachable. */
+  down = false;
   async send(messages: PushMessage[]): Promise<PushTicket[]> {
+    if (this.down) throw new ProviderUnavailable('expo-push', 'connect ECONNREFUSED');
     this.sent.push(...messages);
     return messages.map((m) => (m.to.includes('Unregistered') ? { ok: false as const, error: 'DeviceNotRegistered', unregistered: true } : { ok: true as const, id: `mem-${this.sent.length}` }));
   }

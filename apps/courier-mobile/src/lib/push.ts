@@ -47,3 +47,15 @@ export async function unregisterPush(client: TrekkClient): Promise<void> {
   current = null;
   await client.call(client.api.DELETE('/me/push-token', { body: { pushToken: token } })).catch(() => undefined);
 }
+
+/** True once this device has a push token registered with the API. */
+export const hasPush = () => current !== null;
+
+/** Calls fn when a job-offer push arrives while the app is open. Returns the unsubscribe function. */
+export function onJobPush(fn: () => void): () => void {
+  if (Platform.OS === 'web') return () => {};
+  const sub = Notifications.addNotificationReceivedListener((n) => {
+    if ((n.request.content.data as { kind?: string } | undefined)?.kind === 'courier.offer') fn();
+  });
+  return () => sub.remove();
+}

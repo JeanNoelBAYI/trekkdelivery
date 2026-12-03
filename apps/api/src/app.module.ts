@@ -56,6 +56,8 @@ import { AccountLinksController, StaffController } from './identity/account.cont
 import { AccountService } from './identity/account.service';
 import { NotificationsController, OutboxTimer } from './notifications/notifications.controller';
 import { NotificationsService } from './notifications/notifications.service';
+import { READINESS_CHECKS, type ReadinessCheck } from './health/lifecycle';
+import { BREACHED_PASSWORDS, NoBreachCheck, PwnedPasswords, type BreachedPasswords } from './identity/breached-passwords';
 import { ExpoPushSender, MemoryPushSender, PUSH_SENDER, type PushSender } from './notifications/push';
 import { MAILER, MemoryMailer, SmtpMailer, type Mailer } from './integrations/mailer';
 import { PLACES, placesFromEnv, type PlacesProvider } from './integrations/places';
@@ -88,6 +90,10 @@ export interface Adapters {
   places?: PlacesProvider;
   /** Email. Defaults to SMTP_URL when set, else an in-memory mailbox. */
   mailer?: Mailer;
+  /** Breached-password check. Defaults to Have I Been Pwned except in tests. */
+  breachedPasswords?: BreachedPasswords;
+  /** Readiness checks besides the database (main.ts adds Redis). */
+  readinessChecks?: Record<string, ReadinessCheck>;
   /** Push. Defaults to Expo when PUSH_PROVIDER=expo, else in memory. */
   push?: PushSender;
   /** Fake HTTP for provider adapters built inside the module (credential checks). */
@@ -129,6 +135,8 @@ export class AppModule implements NestModule {
         { provide: PAYSTACK_TRANSFERS, useValue: a.transfers ?? new HttpPaystack() },
         { provide: MAILER, useValue: a.mailer ?? (env.SMTP_URL ? new SmtpMailer(env.SMTP_URL, env.EMAIL_FROM) : new MemoryMailer()) },
         AccountService,
+        { provide: BREACHED_PASSWORDS, useValue: a.breachedPasswords ?? ((env.PASSWORD_BREACH_CHECK ?? (env.NODE_ENV === 'test' ? 'off' : 'hibp')) === 'hibp' ? new PwnedPasswords() : new NoBreachCheck()) },
+        ...(a.readinessChecks ? [{ provide: READINESS_CHECKS, useValue: a.readinessChecks }] : []),
         { provide: PUSH_SENDER, useValue: a.push ?? (env.PUSH_PROVIDER === 'expo' ? new ExpoPushSender(env.EXPO_ACCESS_TOKEN) : new MemoryPushSender()) },
         NotificationsService, OutboxTimer,
         { provide: PLACES, useValue: a.places ?? placesFromEnv(env) },

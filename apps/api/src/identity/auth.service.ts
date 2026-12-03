@@ -7,6 +7,7 @@ import { checkAll, RATE_LIMITER, type RateLimiter, type RateRule } from '../comm
 import { RequestContextStore, type Principal } from '../common/request-context';
 import { ENV, type Env } from '../config/env';
 import { effectiveAccess, needsMfa } from './access';
+import { BREACHED_PASSWORDS, breachedMessage, type BreachedPasswords } from './breached-passwords';
 import {
   hashPassword, newTotpSecret, passwordNeedsRehash, passwordProblem, totpUri, verifyPassword, verifyTotp,
 } from './crypto';
@@ -78,6 +79,7 @@ export class AuthService {
     private readonly otp: OtpService,
     private readonly sessions: SessionService,
     private readonly tokens: TokenService,
+    @Inject(BREACHED_PASSWORDS) private readonly breached: BreachedPasswords,
   ) {
     this.box = new CryptoBox(env.DATA_ENCRYPTION_KEY);
   }
@@ -209,6 +211,7 @@ export class AuthService {
     }
     const weak = passwordProblem(newPassword, [user.displayName ?? '', user.email?.split('@')[0] ?? '', user.phoneE164?.slice(-7) ?? '']);
     if (weak) throw authErrors.weakPassword(weak);
+    if ((await this.breached.check(newPassword)) === 'breached') throw authErrors.weakPassword(breachedMessage);
     await this.users.setPasswordHash(user.id, await hashPassword(newPassword));
     await this.sessions.revokeAll(user.id, 'password_changed', new Date(), p.sessionId);
     await this.log({ action: user.passwordHash ? 'auth.password.changed' : 'auth.password.set', entityType: 'user', entityId: user.id });

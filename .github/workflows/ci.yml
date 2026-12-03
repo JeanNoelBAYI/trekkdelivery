@@ -7,10 +7,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 } # the secret scan reads the whole history
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
+      - name: Secret scan (whole git history and working tree)
+        run: node scripts/security/secret-scan.mjs
+      - name: Dependency audit (fails on high or critical)
+        run: pnpm audit --audit-level high
       # Includes: route permission audit, RLS isolation suite and Postgres stores (PGlite, no services needed)
       - run: pnpm typecheck
       - run: pnpm test
@@ -50,6 +55,11 @@ jobs:
       - run: pnpm --filter @trekk/api exec prisma generate
       - name: Full API suite on real Postgres and Redis
         run: pnpm --filter @trekk/api exec vitest run
+      - name: Prisma schema and migrations agree (drift check)
+        run: |
+          node -e "const c=new (require('pg').Client)({connectionString:process.env.DATABASE_URL});c.connect().then(()=>c.query('CREATE DATABASE trekk_shadow')).then(()=>c.end())"
+          SHADOW_DATABASE_URL="${DATABASE_URL%/*}/trekk_shadow" node ../../scripts/check-migration-drift.mjs
+        working-directory: apps/api
 
   e2e:
     # Real browsers against the built API and web app, on the same Postgres + Redis images.

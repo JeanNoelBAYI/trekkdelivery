@@ -19,7 +19,11 @@ export class ProblemFilter implements ExceptionFilter {
     const requestId = RequestContextStore.get()?.requestId ?? (req.headers['x-request-id'] as string | undefined);
     if (requestId) body.requestId = requestId;
 
-    if (body.status >= 500) {
+    if (body.code === 'BUSY') {
+      // Saturation, not a bug: one short line instead of a stack per request.
+      this.logger.warn(`${requestId ?? '-'} busy: ${req.method} ${req.originalUrl}`);
+      res.setHeader('Retry-After', '2');
+    } else if (body.status >= 500) {
       this.logger.error(
         `${requestId ?? '-'} ${req.method} ${req.originalUrl}: ${err instanceof Error ? err.stack : String(err)}`,
       );
@@ -46,7 +50,14 @@ export function toProblem(err: unknown): ProblemBody {
     if (status === 400) return body(400, 'BAD_REQUEST', 'Malformed request');
     return body(status, `HTTP_${status}`, err.message);
   }
+  if (isSaturation(err)) return body(503, 'BUSY', 'We are very busy right now. Try again in a moment');
   return body(500, 'INTERNAL', 'Something went wrong on our side');
+}
+
+/** No free database connection in time (pool exhausted): the process is saturated, the client should retry. */
+export function isSaturation(err: unknown): boolean {
+  const m = err instanceof Error ? err.message : '';
+  return /Unable to start a transaction in the given time|timeout exceeded when trying to connect|Timed out fetching a new connection/i.test(m);
 }
 
 function body(status: number, code: string, title: string, detail?: string, errors?: ProblemBody['errors']): ProblemBody {

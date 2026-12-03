@@ -15,15 +15,20 @@ export type Tx = Parameters<Parameters<PrismaClient['$transaction']>[0]>[0];
 export class Db {
   constructor(readonly client: PrismaClient) {}
 
-  static connect(databaseUrl: string): Db {
-    return new Db(new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl, max: 10 }) }));
+  /** @param poolMax connections per process (DB_POOL_MAX). Size it so pods × poolMax stays under Postgres max_connections. */
+  static connect(databaseUrl: string, poolMax = 20): Db {
+    return new Db(new PrismaClient({
+      adapter: new PrismaPg({ connectionString: databaseUrl, max: poolMax, connectionTimeoutMillis: 3000 }),
+      // Waiting longer than this for a free connection means the process is saturated: answer 503 quickly.
+      transactionOptions: { maxWait: 2000, timeout: 10_000 },
+    }));
   }
 
   inTenant<T>(fn: (tx: Tx) => Promise<T>, tenantId: string = RequestContextStore.requireTenant().id): Promise<T> {
     return this.client.$transaction(async (tx) => {
       // Drop to the RLS-bound role even if the pool logged in as a privileged user (superusers bypass RLS).
-      await tx.$executeRawUnsafe('SET LOCAL ROLE trekk_app');
-      await tx.$queryRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`;
+      // One round trip: set_config('role', …, true) is SET LOCAL ROLE.
+      await tx.$queryRaw`SELECT set_config('role', 'trekk_app', true), set_config('app.tenant_id', ${tenantId}, true)`;
       return fn(tx);
     });
   }

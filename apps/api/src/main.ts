@@ -3,6 +3,8 @@ import { Logger } from '@nestjs/common';
 import Redis from 'ioredis';
 import { createApp } from './bootstrap';
 import { RedisRateLimiter } from './common/redis-rate-limiter';
+import { FailClosedRateLimiter } from './common/rate-limiter';
+import { lifecycle } from './health/lifecycle';
 import { parseEnv } from './config/env';
 import { Db } from './db/db';
 import { PgAuditWriter, PgUserStore } from './db/identity-stores';
@@ -16,9 +18,9 @@ import { TenantSecrets } from './payments/tenant-secrets';
 
 async function main(): Promise<void> {
   const env = parseEnv(process.env);
-  const db = Db.connect(env.DATABASE_URL);
+  const db = Db.connect(env.DATABASE_URL, env.DB_POOL_MAX);
   const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 2, enableOfflineQueue: false });
-  // Without Redis, rate-limited endpoints (OTP) fail closed with a 500; everything else keeps serving.
+  // Without Redis, rate-limited endpoints (OTP, logins, search) fail closed with a 503; everything else keeps serving.
   let redisDown = false;
   redis.on('error', (e: Error) => {
     if (!redisDown) new Logger('Redis').error(`unavailable: ${e.message || e.name}`);
@@ -29,7 +31,7 @@ async function main(): Promise<void> {
     redisDown = false;
   });
 
-  const limiter = new RedisRateLimiter(redis);
+  const limiter = new FailClosedRateLimiter(new RedisRateLimiter(redis));
   const secrets = new TenantSecrets(db, env);
   // A tenant's own account when it has one, otherwise the platform's (decision T41).
   const smsSender = env.SMS_PROVIDER === 'termii'
@@ -47,13 +49,20 @@ async function main(): Promise<void> {
     smsSender,
     identityCheck,
     rateLimiter: limiter,
+    readinessChecks: { redis: async () => (await redis.ping()) === 'PONG' },
     userStore: new PgUserStore(db),
     auditWriter: new PgAuditWriter(db),
     db,
     routing: routingFromEnv(env),
   });
 
+  // Graceful drain: readiness turns 503 so the load balancer stops sending traffic, in-flight requests
+  // finish, then connections close. DRAIN_SECONDS defaults to 10 (0 in development).
+  const drainMs = (Number(process.env.DRAIN_SECONDS ?? (env.NODE_ENV === 'development' ? 0 : 10)) || 0) * 1000;
   const close = async () => {
+    lifecycle.draining = true;
+    new Logger('Bootstrap').log(`draining for ${drainMs / 1000}s`);
+    await new Promise((r) => setTimeout(r, drainMs));
     await app.close();
     await db.disconnect();
     redis.disconnect();
